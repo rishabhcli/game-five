@@ -95,9 +95,12 @@ function draftLine(label, picks, bans, active) {
 }
 function seriesLog(s) {
   const count = Math.max(s.board.length, s.bestOf);
+  // The game being drafted goes on top, then played games newest first, then what is still to come.
+  const played = Array.from({ length: state.game }, (_, i) => state.game - 1 - i);
+  const later = Array.from({ length: count - state.game - 1 }, (_, i) => state.game + 1 + i);
   return h('section.log', { 'aria-label': 'Series so far' },
     h('div.head', null, h('h2', null, 'Series'), h('span.note', null, `${s.used.size} champions gone`)),
-    h('ol', null, Array.from({ length: count }, (_, i) => {
+    h('ol', null, [state.game, ...played, ...later].map((i) => {
       const g = s.board[i];
       const open = i === state.game;
       const known = g && i < state.game;
@@ -105,9 +108,9 @@ function seriesLog(s) {
       return h(`li${open ? '.open' : ''}${!g || i > state.game ? '.later' : ''}`, null,
         h('button.game-head', { onclick: () => { state.game = i; state.step = 0; state.entry = null; render(); }, disabled: !g, 'aria-current': open ? 'step' : null },
           h('span.game-no', null, `Game ${i + 1}`),
-          h('span.note', null, open ? (s.replay ? stepLabel(state.step) : 'drafting') : won ? `won by ${won}` : known ? 'played' : g ? '' : 'not needed')),
-        (known || open) && g ? [draftLine(state.them, g.them.picks, g.them.bans, open), draftLine(state.us, g.us.picks, g.us.bans, open)] : null,
-        open ? (s.replay ? replayControls(s) : entryControls(s)) : null);
+          h('span.note', null, open ? (s.replay ? stepLabel(state.step) : 'drafting') : won ? `won by ${won}` : known ? 'played' : g ? '' : s.replay ? 'not needed' : 'to come')),
+        open ? (s.replay ? replayControls(s) : entryControls(s)) : null,
+        (known || open) && g ? [draftLine(state.them, g.them.picks, g.them.bans, open), draftLine(state.us, g.us.picks, g.us.bans, open)] : null);
     })));
 }
 const stepLabel = (step) => (step === 0 ? 'before the draft' : step >= SEQUENCE.length ? 'draft complete' : step <= 6 ? `ban ${step} of 6` : step <= 12 ? `pick ${step - 6} of 10` : step <= 16 ? `ban ${step - 6} of 10` : `pick ${step - 10} of 10`);
@@ -192,7 +195,7 @@ function pools(s) {
     h('div.head', null, h('h2', null, 'Champion pools'),
       h('div.tabs.small', { role: 'tablist', 'aria-label': 'Whose pools' }, [['them', state.them], ['us', state.us]].map(([v, label]) =>
         h('button', { role: 'tab', 'aria-selected': state.view === v ? 'true' : 'false', onclick: () => { state.view = v; render(); } }, label))),
-      h('span.note', null, 'Width is share of recent games. Struck out means the series has used it.')),
+      h('span.note', null, 'Share of recent games on each champion. Struck out: already used in this series.')),
     roster.map((player, role) => {
       const f = forecast[role];
       const pick = locked[role];
@@ -216,7 +219,7 @@ function bans(s) {
   return h('section.bans', { 'aria-label': 'Bans' },
     h('div.head', null, h('h2', null, 'What a ban takes away')),
     board.length ? h('table.board', null,
-      h('thead', null, h('tr', null, h('th', null, 'Ban'), h('th', null, 'For'), h('th.num', { title: 'Chance they pick it this game' }, 'Picked'), h('th.num', { title: 'Record on this champion, last 12 months' }, 'Record'), h('th.num', { title: 'Expected win-rate points lost from comfort, minus what the ban costs us' }, 'Points'))),
+      h('thead', null, h('tr', null, h('th', null, 'Ban'), h('th', null, 'For'), h('th.num', { title: 'Chance they pick it this game' }, 'Chance'), h('th.num', { title: 'Record on this champion, last 12 months' }, 'Record'), h('th.num', { title: 'Expected win-rate points lost from comfort, minus what the ban costs us' }, 'Points'))),
       h('tbody', null, board.map((b) => h('tr', { onclick: () => showEvidence(s, b.player, b.role, b.champion) },
         h('td', null, h('button.link', null, b.champion)), h('td', null, shortName(b.player)), h('td.num', null, pct(b.chance)),
         h('td.num', null, `${b.record.wins}-${b.record.games - b.record.wins}`), h('td.num', null, b.cost.toFixed(2)))))) : h('p.note', null, 'Their draft is locked in.'),
