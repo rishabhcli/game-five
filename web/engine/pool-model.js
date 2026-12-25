@@ -46,12 +46,13 @@ export class PoolModel {
     const day = dayNumber(game.date);
     this.latest = game.date;
     for (const side of [game.first, game.second]) {
+      const against = (side === game.first ? game.second : game.first).team;
       for (const ban of side.bans) if (ban) this.presence.add(ban, day);
       side.comp.forEach((champion, role) => {
         const k = `${side.players[role]}|${role}`;
         upsert(this.recent, k, () => new FadingCounts(HALF_LIFE.recentPool)).add(champion, day);
         upsert(this.year, k, () => new FadingCounts(HALF_LIFE.yearPool)).add(champion, day);
-        upsert(this.log, k, () => []).push({ champion, date: game.date, n: game.n, series: game.series, won: game.winner === side.team });
+        upsert(this.log, k, () => []).push({ champion, date: game.date, n: game.n, event: game.event, against, won: game.winner === side.team });
         upsert(this.league, `${game.league}|${role}`, () => new FadingCounts(HALF_LIFE.leagueMeta)).add(champion, day);
         this.meta[role].add(champion, day);
         this.presence.add(champion, day);

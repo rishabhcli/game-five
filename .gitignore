@@ -5,3 +5,4 @@ data/raw/
 
 # Local Netlify folder
 .netlify
+web/_cards/

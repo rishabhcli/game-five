@@ -267,8 +267,8 @@ function showEvidence(s, player, role, champion) {
   d.replaceChildren(h('form', { method: 'dialog' }, h('button.close', { 'aria-label': 'Close' }, 'Close')),
     h('h2', { id: 'evidence-title' }, `${shortName(player)} on ${champion}`),
     h('p', null, log.length ? `${log.length} games since January 2025 before this draft, ${wins} won.` : 'No games on record before this draft. The forecast comes from what the role is playing.'),
-    log.length ? h('table', null, h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', null, 'Series'), h('th.num', null, 'Game'), h('th', null, 'Result'))),
-      h('tbody', null, log.slice(0, 40).map((g) => h('tr', null, h('td', null, day(g.date)), h('td', null, g.series.split('/').pop().replace(/_/g, ' ')), h('td.num', null, g.n), h('td', null, g.won ? 'Won' : 'Lost'))))) : null);
+    log.length ? h('table', null, h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', null, 'Against'), h('th', null, 'Event'), h('th.num', null, 'Game'), h('th.num', null, 'Result'))),
+      h('tbody', null, log.slice(0, 40).map((g) => h('tr', null, h('td', null, day(g.date)), h('td', null, g.against.replace(/\s*\(.*\)$/, '')), h('td', null, g.event), h('td.num', null, g.n), h('td.num', null, g.won ? 'Won' : 'Lost'))))) : null);
   d.showModal();
 }
 function showMethod() {

@@ -112,6 +112,9 @@ section.bans > .note { margin: var(--s2) 0 var(--s6); }
 dialog { border: 1px solid var(--ink); border-radius: 4px; background: var(--sheet); color: var(--ink); padding: var(--s6); width: min(680px, calc(100vw - 32px)); max-height: 84vh; overflow: auto; }
 dialog::backdrop { background: rgb(27 29 26 / .35); }
 dialog form { float: right; }
+dialog td, dialog th { padding-right: var(--s3); }
+dialog .num { padding-left: var(--s3); padding-right: 0; white-space: nowrap; }
+dialog td:first-child { white-space: nowrap; }
 dialog h2 { font-size: 18px; margin-bottom: var(--s2); }
 dialog p { margin: var(--s2) 0 var(--s3); max-width: 62ch; }
 
