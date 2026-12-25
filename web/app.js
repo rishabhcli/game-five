@@ -2,6 +2,7 @@ import { unpack, shortName, ROLES } from './engine/dataset.js';
 import { PoolModel } from './engine/pool-model.js';
 import { WEIGHTS } from './engine/weights.js';
 import { banBoard, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
+import { draftBrief } from './engine/brief.js';
 import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot } from './engine/board.js';
 
 const $ = (id) => document.getElementById(id);
@@ -195,7 +196,7 @@ function pools(s) {
     h('div.head', null, h('h2', null, 'Champion pools'),
       h('div.tabs.small', { role: 'tablist', 'aria-label': 'Whose pools' }, [['them', state.them], ['us', state.us]].map(([v, label]) =>
         h('button', { role: 'tab', 'aria-selected': state.view === v ? 'true' : 'false', onclick: () => { state.view = v; render(); } }, label))),
-      h('span.note', null, 'Share of recent games on each champion. Struck out: already used in this series.')),
+      h('span.note', null, 'Share of recent games on each champion. Struck out: already picked in this series, so gone for both teams.')),
     roster.map((player, role) => {
       const f = forecast[role];
       const pick = locked[role];
@@ -230,6 +231,25 @@ function bans(s) {
       b.games ? h('dl', null, h('dt', null, 'Picks'), h('dd', null, b.picks.slice(0, 4).map((p) => h('span', null, p.name, ' ', h('b', null, p.count)))), h('dt', null, 'Bans'), h('dd', null, b.bans.slice(0, 4).map((p) => h('span', null, p.name, ' ', h('b', null, p.count)))), h('dt', null, 'First pick'), h('dd', null, b.firstRole.slice(0, 2).map((p) => h('span', null, p.name, ' ', h('b', null, `${p.count}/${b.games}`))))) : null))));
 }
 
+// ---------- brief ----------
+/** Plain text for the team chat. Always about the opponent, whichever pools are on screen. */
+function briefText() {
+  const s = situation();
+  const context = { date: s.date, league: s.league, n: s.n, excluded: s.excluded };
+  return draftBrief({
+    us: state.us, them: state.them, n: s.n, bestOf: s.bestOf, date: s.date, used: s.used,
+    forecast: seriesForecast(s.m, s.them, s.us, { date: s.date, league: s.league, from: s.n, bestOf: s.bestOf, used: [...s.used.keys()], bans: s.bans }),
+    likely: lineupForecast(s.m, s.them, context),
+    bans: banBoard(s.m, s.them, s.us, context, { limit: 5, lockedThem: s.locked.them, lockedUs: s.locked.us }),
+  });
+}
+async function copyBrief() {
+  const button = $('copy');
+  try { await navigator.clipboard.writeText(briefText()); button.textContent = 'Copied'; }
+  catch { button.textContent = 'Copy blocked by browser'; }
+  setTimeout(() => { button.textContent = 'Copy brief'; }, 1600);
+}
+
 // ---------- dialogs ----------
 function showEvidence(s, player, role, champion) {
   const log = (s.m.log.get(`${player}|${role}`) ?? []).filter((g) => g.champion === champion).reverse();
@@ -252,7 +272,7 @@ function showMethod() {
       h('tbody', null, names.map((n) => h('tr', null, h('td', null, n), h('td.num', null, h('b', null, pct(r[n].all.top5))), r[n].byGame.map((g) => h('td.num', null, pct(g.top5))))))),
     h('p', null, '"Forgets the series" is the same model without the list of used champions. By game 5 it is right one time in five.'),
     h('p', null, 'What a ban is worth: across 5,185 games, picks the player had used recently went with more wins after controlling for team rating and side (coefficient 0.277, standard error 0.088). That covers comfort and nothing else, which is why the numbers are fractions of a point.'),
-    h('p', null, 'What it cannot see: scrims, solo queue, illness, a new patch in its first days, or a pick a team has been hiding.'));
+    h('p', null, 'What it cannot see: scrims, solo queue, substitutions, a new patch in its first days, or a pick a team has been hiding.'));
   $('method').showModal();
 }
 
@@ -307,6 +327,7 @@ async function start() {
     if (state.mode === 'plan') { if (!state.plan.length) resetPlan(); state.game = state.plan.length - 1; } else { pickSeries(seriesOf(state.us)[0]); }
     render();
   });
+  $('copy').addEventListener('click', copyBrief);
   $('print').addEventListener('click', () => window.print());
   $('open-method').addEventListener('click', showMethod);
   render();
