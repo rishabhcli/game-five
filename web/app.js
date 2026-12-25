@@ -1,7 +1,7 @@
 import { unpack, shortName, ROLES } from './engine/dataset.js';
 import { PoolModel } from './engine/pool-model.js';
 import { WEIGHTS } from './engine/weights.js';
-import { banBoard, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
+import { COMFORT, banBoard, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
 import { draftBrief } from './engine/brief.js';
 import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot } from './engine/board.js';
 
@@ -24,6 +24,8 @@ function h(tag, props, ...kids) {
 const pct = (x) => `${Math.round(x * 100)}%`;
 const day = (d) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
+/** Weights were fitted on 2025, so only later series can be replayed without the model having seen them. */
+const REPLAY_FROM = '2026-01-01';
 const DEFAULT_SERIES = { us: 'Cloud9', them: 'Karmine Corp', date: '2026-10-15' };
 let games = [];
 let backtest = null;
@@ -35,13 +37,13 @@ let modelKey = '';
 const inSeries = () => games.filter((g) => g.series === state.seriesId).sort((a, b) => a.n - b.n);
 const seriesOf = (team) => {
   const out = new Map();
-  for (const g of games) if (g.fearless && (g.first.team === team || g.second.team === team)) {
+  for (const g of games) if (g.fearless && g.date >= REPLAY_FROM && (g.first.team === team || g.second.team === team)) {
     const them = g.first.team === team ? g.second.team : g.first.team;
     const s = out.get(g.series) ?? { id: g.series, date: g.date, them, event: g.event, us: 0, opp: 0 };
     g.winner === team ? s.us++ : s.opp++;
     out.set(g.series, s);
   }
-  return [...out.values()].filter((s) => s.us + s.opp >= 3).reverse();
+  return [...out.values()].filter((s) => s.us + s.opp >= 2).reverse();
 };
 
 /** Builds the model from every game before the cut-off, so a replay never sees its own future. */
@@ -114,18 +116,24 @@ function seriesLog(s) {
         (known || open) && g ? [draftLine(state.them, g.them.picks, g.them.bans, open), draftLine(state.us, g.us.picks, g.us.bans, open)] : null);
     })));
 }
+/** Spoken summary after each change, for screen readers. */
+function statusLine(s) {
+  if (s.replay && state.step >= SEQUENCE.length) return `Game ${s.n}, draft complete. ${s.current.winner === 'us' ? state.us : state.them} won.`;
+  const slot = nextSlot(s.current);
+  return `Game ${s.n}, ${s.replay ? stepLabel(state.step) : slot ? `next is ${slot.side === 'us' ? state.us : state.them} ${slot.kind === 'bans' ? 'ban' : 'pick'} ${slot.slot + 1}` : 'draft complete'}.`;
+}
 const stepLabel = (step) => (step === 0 ? 'before the draft' : step >= SEQUENCE.length ? 'draft complete' : step <= 6 ? `ban ${step} of 6` : step <= 12 ? `pick ${step - 6} of 10` : step <= 16 ? `ban ${step - 6} of 10` : `pick ${step - 10} of 10`);
 
 function replayControls(s) {
-  const go = (step) => { state.step = Math.max(0, Math.min(SEQUENCE.length, step)); render(); };
+  const go = (step, id) => { state.step = Math.max(0, Math.min(SEQUENCE.length, step)); render({ keepFocus: id }); };
   const last = state.game === s.board.length - 1;
   return h('div.controls', null,
     h('input', { type: 'range', min: 0, max: SEQUENCE.length, value: state.step, id: 'step', 'aria-label': 'Draft step', oninput: (e) => { state.step = Number(e.target.value); render({ keepFocus: 'step' }); } }),
     h('div.buttons', null,
-      h('button', { onclick: () => go(state.step - 1), disabled: state.step === 0, 'aria-label': 'Previous draft step' }, 'Back'),
-      h('button', { id: 'next-step', onclick: () => (state.step >= SEQUENCE.length && !last ? (state.game++, state.step = 0, render({ keepFocus: 'next-step' })) : go(state.step + 1)), disabled: last && state.step >= SEQUENCE.length },
+      h('button', { id: 'step-back', onclick: () => go(state.step - 1, 'step-back'), disabled: state.step === 0, 'aria-label': 'Previous draft step' }, 'Back'),
+      h('button', { id: 'next-step', onclick: () => (state.step >= SEQUENCE.length && !last ? (state.game++, state.step = 0, render({ keepFocus: 'next-step' })) : go(state.step + 1, 'next-step')), disabled: last && state.step >= SEQUENCE.length },
         state.step >= SEQUENCE.length && !last ? `Go to game ${state.game + 2}` : 'Next step'),
-      h('button', { onclick: () => go(SEQUENCE.length), disabled: state.step >= SEQUENCE.length }, 'Show result')),
+      h('button', { id: 'step-end', onclick: () => go(SEQUENCE.length, 'next-step'), disabled: state.step >= SEQUENCE.length }, 'Show result')),
     state.step >= SEQUENCE.length ? h('p.result', null, `${s.current.winner === 'us' ? state.us : state.them} won game ${s.n}.`) : null);
 }
 
@@ -151,11 +159,12 @@ function entryControls(s) {
   };
   const finish = (winner) => {
     s.current.winner = winner;
+    if (state.game < state.plan.length - 1) return render();
     const wins = state.plan.reduce((a, g) => { if (g.winner) a[g.winner]++; return a; }, { us: 0, them: 0 });
     if (Math.max(wins.us, wins.them) * 2 > state.bestOf || state.plan.length >= state.bestOf) return render();
     state.plan.push(emptyGame(!s.current.usFirst)); state.game = state.plan.length - 1; render({ keepFocus: 'entry' });
   };
-  const started = picksOf(s.current).length + bansOf(s.current).length > 0;
+  const started = [s.current.us, s.current.them].some((t) => [...t.bans, ...t.picks].some((c) => c !== null));
   const whose = slot && (slot.side === 'us' ? state.us : state.them);
   return h('div.controls', null,
     !started ? h('label.check', null, h('input', { type: 'checkbox', checked: s.current.usFirst, onchange: (e) => { s.current.usFirst = e.target.checked; render(); } }), `${state.us} has first pick`) : null,
@@ -201,10 +210,10 @@ function pools(s) {
       const f = forecast[role];
       const pick = locked[role];
       const rank = pick ? before[role].dist.findIndex((d) => d.champion === pick) : -1;
-      const total = s.m.record(player, role).games;
+      const total = s.m.record(player, role, null, 365, s.date).games;
       return h('article.player', null,
         h('header', null, h('h3', null, shortName(player)), h('span.note', null, `${ROLES[role]}, ${total} games in the last year`)),
-        h('div.left', { 'aria-label': 'Share of recent pool still open' }, f.games.map((g) => h('span', { title: `Expected share of the recent pool still open going into game ${g.n}` }, h('b', null, pct(g.left)), h('small', null, `G${g.n}`)))),
+        h('div.left', { 'aria-label': 'Share of recent pool still open' }, f.games.map((g) => h('span', { title: `Expected share of the recent pool still open going into game ${g.n}` }, h('b', null, g.left === null ? '?' : pct(g.left)), h('small', null, `G${g.n}`)))),
         poolStrip(s, player, role),
         pick
           ? h('p.likely.locked', null, h('b', null, `Picked ${pick}. `), rank < 0 ? 'Not on the list before the draft.' : `Number ${rank + 1} on the list before the draft, at ${pct(before[role].dist[rank].p)}.`)
@@ -215,7 +224,7 @@ function pools(s) {
 // ---------- bans ----------
 function bans(s) {
   const openThem = s.them.filter((_, r) => !s.locked.them[r]);
-  const board = openThem.length ? banBoard(s.m, s.them, s.us, { date: s.date, league: s.league, n: s.n, excluded: s.excluded }, { limit: 40, lockedThem: s.locked.them, lockedUs: s.locked.us }).slice(0, 8) : [];
+  const board = openThem.length ? banBoard(s.m, s.them, s.us, { date: s.date, league: s.league, n: s.n, excluded: s.excluded }, { limit: 40, lockedThem: s.locked.them, lockedUs: s.locked.us, comfort: s.replay ? COMFORT.replay : COMFORT.plan }).slice(0, 8) : [];
   const shifts = draftShifts(games, state.them, { since: `${Number(s.date.slice(0, 4)) - (s.date.slice(5, 7) < '03' ? 1 : 0)}-01-01`, until: s.replay ? s.history[0].date : '9999' });
   return h('section.bans', { 'aria-label': 'Bans' },
     h('div.head', null, h('h2', null, 'What a ban takes away')),
@@ -271,7 +280,7 @@ function showMethod() {
     h('table', null, h('thead', null, h('tr', null, h('th', null, 'Pick in the top five'), h('th.num', null, 'All'), [1, 2, 3, 4, 5].map((n) => h('th.num', null, `Game ${n}`)))),
       h('tbody', null, names.map((n) => h('tr', null, h('td', null, n), h('td.num', null, h('b', null, pct(r[n].all.top5))), r[n].byGame.map((g) => h('td.num', null, pct(g.top5))))))),
     h('p', null, '"Forgets the series" is the same model without the list of used champions. By game 5 it is right one time in five.'),
-    h('p', null, 'What a ban is worth: across 5,185 games, picks the player had used recently went with more wins after controlling for team rating and side (coefficient 0.277, standard error 0.088). That covers comfort and nothing else, which is why the numbers are fractions of a point.'),
+    h('p', null, 'What a ban is worth: across 5,185 games, picks the player had used recently went with more wins after controlling for team rating and side (coefficient 0.277, standard error 0.088). Replays use the value from 2025 games alone, 0.348. It covers comfort and nothing else, which is why the numbers are fractions of a point.'),
     h('p', null, 'What it cannot see: scrims, solo queue, substitutions, a new patch in its first days, or a pick a team has been hiding.'));
   $('method').showModal();
 }
@@ -300,7 +309,8 @@ function render({ keepFocus } = {}) {
   setup();
   const s = situation();
   $('app').replaceChildren(seriesLog(s), pools(s), bans(s));
-  if (keepFocus) $(keepFocus)?.focus();
+  if (keepFocus) ($(keepFocus)?.disabled ? $('step-back') : $(keepFocus))?.focus();
+  $('status').textContent = statusLine(s);
   const q = state.mode === 'replay' ? { us: state.us, series: state.seriesId, game: s.n, step: state.step } : { plan: 1, us: state.us, them: state.them };
   history.replaceState(null, '', `#${new URLSearchParams(q)}`);
 }

@@ -1,0 +1,143 @@
+Junie 26.12.2 (4327.12) (pid=19385)
+Authenticated successfully
+● Found "scripts/{backtest.mjs,fit.mjs,win-study.mjs,ban-check.mjs}" 
+scripts/backtest.mjs
+scripts/ban-check.mjs
+scripts/fit.mjs
+scripts/win-study.mjs
+● Found "web/engine/**" 
+web/engine/board.js
+web/engine/brief.js
+web/engine/dataset.js
+web/engine/planner.js
+web/engine/pool-model.js
+...
+1 files more
+● Opened file
+web/app.js [1 - 111]
+The application file was opened for review; no changes were made.
+● Opened file
+package.json
+The package configuration lists scripts for fetching and building data, backtesting, testing, and running a development server.
+● Opened file
+web/engine/weights.js
+The weights file was opened.
+● Opened file
+web/engine/board.js
+The board module was opened; no changes were made.
+● Opened file
+web/engine/brief.js
+The scouting brief formatter file was opened.
+● Opened file
+web/engine/pool-model.js
+The pool model file was opened.
+● Opened file
+web/engine/dataset.js
+The dataset utility file was opened; no changes were made.
+● Opened file
+web/app.js [90 - 210]
+The application file was opened for review.
+● Opened file
+scripts/ban-check.mjs
+The ban-check script was opened; no changes or execution were reported.
+● Opened file
+web/engine/planner.js
+The planner file was opened, and its contents were not summarized.
+● Opened file
+scripts/backtest.mjs
+The backtest script was opened; no changes or execution results were reported.
+● Opened file
+scripts/win-study.mjs
+The win-study script was opened; no changes or execution were reported.
+● Opened file
+scripts/fit.mjs
+The fitting script was opened.
+● Found "web/data/*" 
+web/data/backtest.json
+web/data/ban-check.json
+web/data/games.json
+● Found "test/**" 
+test/board.test.js
+test/brief.test.js
+test/pool-model.test.js
+● Found "web/*" 
+web/app.js
+web/index.html
+web/style.css
+● Opened file
+web/app.js [180 - 300]
+The app’s game selection resets the current step and limits the game number to the selected series, while resetting the plan returns it to the initial game.
+● Opened file
+web/app.js [260 - 336]
+The app script was opened for inspection; no changes were made.
+● Found "(aria-|role=|<dialog|<button|tabindex|focus-visible)" 
+web/app.js [100—104]
+web/app.js [108—112]
+web/app.js [121—127]
+web/app.js [181—185]
+web/app.js [193—200]
+...
+8 files more
+● Opened file
+test/pool-model.test.js
+The pool model test file was opened.
+● Opened file
+test/board.test.js
+The board test file was opened.
+● Opened file
+test/brief.test.js
+The brief test file was opened, showing tests for draft brief formatting and empty-series behavior.
+● Opened file
+web/index.html
+The HTML page was opened, and its displayed contents were truncated.
+! Running: node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack, dayNumber } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const outOfOrder=games.slice(1).filter((g,i)=>g.date<games[i].date).length; const years=Object.groupBy(games,g=>g.date.slice(0,4)); let maxGap={days:0}; for(let i=1;i<games.length;i++){const gap=dayNumber(games[i].date)-dayNumber(games[i-1].date); if(gap>maxGap.days) maxGap={days:gap,from:games[i-1].date,to:games[i].date};} console.log(JSON.stringify({count:games.length,first:games[0].date,last:games.at(-1).date,outOfOrder,years:Object.fromEntries(Object.entries(years).map(([y,a])=>[y,a.length])),maxGap},null,2));'
+● node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack, dayNumber } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const outOfOrder=games.slice(1).filter((g,i)=>g.date<games[i].date).length; const years=Object.groupBy(games,g=>g.date.slice(0,4)); let maxGap={days:0}; for(let i=1;i<games.length;i++){const gap=dayNumber(games[i].date)-dayNumber(games[i-1].date); if(gap>maxGap.days) maxGap={days:gap,from:games[i-1].date,to:games[i].date};} console.log(JSON.stringify({count:games.length,first:games[0].date,last:games.at(-1).date,outOfOrder,years:Object.fromEntries(Object.entries(years).map(([y,a])=>[y,a.length])),maxGap},null,2));'
+| {
+| ...
+| }
+| }
+The packed data contains 5,784 games in chronological order, spanning 2025 and 2026. The largest gap between games is 27 days.
+! Running: node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const groups=new Map(); for(const g of games) if(g.fearless){const s=groups.get(g.series)??{n:0,teams:new Set(),date:g.date}; s.n++; s.teams.add(g.first.team); s.teams.add(g.second.team); groups.set(g.series,s);} const short=[...groups].filter(([,s])=>s.n===2).slice(0,5).map(([id,s])=>({id,date:s.date,teams:[...s.teams]})); const current=new Set(games.filter(g=>g.date>="2026-06-01"&&g.fearless).flatMap(g=>[g.first.team,g.second.team])); console.log(JSON.stringify({twoGameFearlessSeries:[...groups.values()].filter(s=>s.n===2).length,examples:short,selectableTwoGame:[...groups].filter(([,s])=>s.n===2&&[...s.teams].some(t=>current.has(t))).length},null,2));'
+● node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const groups=new Map(); for(const g of games) if(g.fearless){const s=groups.get(g.series)??{n:0,teams:new Set(),date:g.date}; s.n++; s.teams.add(g.first.team); s.teams.add(g.second.team); groups.set(g.series,s);} const short=[...groups].filter(([,s])=>s.n===2).slice(0,5).map(([id,s])=>({id,date:s.date,teams:[...s.teams]})); const current=new Set(games.filter(g=>g.date>="2026-06-01"&&g.fearless).flatMap(g=>[g.first.team,g.second.team])); console.log(JSON.stringify({twoGameFearlessSeries:[...groups.values()].filter(s=>s.n===2).length,examples:short,selectableTwoGame:[...groups].filter(([,s])=>s.n===2&&[...s.teams].some(t=>current.has(t))).length},null,2));'
+| {
+| ...
+| "selectableTwoGame": 847
+| }
+The data contains 864 two-game fearless series, 847 involving teams active since June 2026.
+! Running: node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const current=new Set(); for(const g of games) if(g.date>="2026-06-01"&&g.fearless) for(const t of [g.first.team,g.second.team]) current.add(t); const series=new Map(); for(const g of games) if(g.fearless){const s=series.get(g.series)??{n:0,teams:new Set(),date:g.date};s.n++;s.teams.add(g.first.team);s.teams.add(g.second.team);series.set(g.series,s);} const eligible=[...series].filter(([,s])=>s.n>=3&&[...s.teams].some(t=>current.has(t))).sort((a,b)=>a[1].date.localeCompare(b[1].date)); console.log(JSON.stringify(eligible.slice(0,5).map(([id,s])=>({id,date:s.date,teams:[...s.teams]})),null,2));'
+● node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const current=new Set(); for(const g of games) if(g.date>="2026-06-01"&&g.fearless) for(const t of [g.first.team,g.second.team]) current.add(t); const series=new Map(); for(const g of games) if(g.fearless){const s=series.get(g.series)??{n:0,teams:new Set(),date:g.date};s.n++;s.teams.add(g.first.team);s.teams.add(g.second.team);series.set(g.series,s);} const eligible=[...series].filter(([,s])=>s.n>=3&&[...s.teams].some(t=>current.has(t))).sort((a,b)=>a[1].date.localeCompare(b[1].date)); console.log(JSON.stringify(eligible.slice(0,5).map(([id,s])=>({id,date:s.date,teams:[...s.teams]})),null,2));'
+| [
+| ...
+| }
+| ]
+The command completed successfully and listed eligible fearless series involving teams active since June 2026.
+! Running: node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; import { PoolModel } from "./web/engine/pool-model.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const counts=new Map(); for(const g of games) if(g.date>="2026-06-01") for(const t of [g.first.team,g.second.team]) counts.set(t,(counts.get(t)??0)+1); const g=games.find(x=>x.series==="LPL/2025 Season/Split 1_Week 1_1"); const eligible=[g.first.team,g.second.team].some(t=>(counts.get(t)??0)>=10); let error="none"; try {new PoolModel().record(g.first.players[0],0);} catch(e){error=e.message;} console.log(JSON.stringify({series:g.series,date:g.date,teams:[g.first.team,g.second.team],teamSelectorEligible:eligible,modelLatest:new PoolModel().latest,recordCall:error}));'
+● node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; import { PoolModel } from "./web/engine/pool-model.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const counts=new Map(); for(const g of games) if(g.date>="2026-06-01") for(const t of [g.first.team,g.second.team]) counts.set(t,(counts.get(t)??0)+1); const g=games.find(x=>x.series==="LPL/2025 Season/Split 1_Week 1_1"); const eligible=[g.first.team,g.second.team].some(t=>(counts.get(t)??0)>=10); let error="none"; try {new PoolModel().record(g.first.players[0],0);} catch(e){error=e.message;} console.log(JSON.stringify({series:g.series,date:g.date,teams:[g.first.team,g.second.team],teamSelectorEligible:eligible,modelLatest:new PoolModel().latest,recordCall:error}));'
+| {"series":"LPL/2025 Season/Split 1_Week 1_1","date":"2025-01-12 09:24","teams":["Weibo Gaming","Oh My God"],"teamSelectorEligible":true,"modelLatest":null,"recordCall":"Cannot read properties of null (reading 'slice')"}
+The team selector is eligible, but the model has no latest record and the record call fails because it tries to read `slice` from null.
+! Running: node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack, dayNumber } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const logs=new Map(); let latest=null; let best={diff:0}; for(const g of games){if(latest){const a=dayNumber(latest)-365,b=dayNumber(g.date)-365;for(const side of [g.first,g.second]) for(let r=0;r<5;r++){const key=`${side.players[r]}|${r}`, dates=logs.get(key)??[];const actual=dates.filter(d=>d>=b).length, shown=dates.filter(d=>d>=a).length,diff=shown-actual;if(Math.abs(diff)>Math.abs(best.diff))best={diff,player:side.players[r],role:r,gameDate:g.date,modelLatest:latest,shown,actual};}} for(const side of [g.first,g.second])for(let r=0;r<5;r++){const key=`${side.players[r]}|${r}`;if(!logs.has(key))logs.set(key,[]);logs.get(key).push(dayNumber(g.date));} latest=g.date;} console.log(JSON.stringify(best));'
+● node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack, dayNumber } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const logs=new Map(); let latest=null; let best={diff:0}; for(const g of games){if(latest){const a=dayNumber(latest)-365,b=dayNumber(g.date)-365;for(const side of [g.first,g.second]) for(let r=0;r<5;r++){const key=`${side.players[r]}|${r}`, dates=logs.get(key)??[];const actual=dates.filter(d=>d>=b).length, shown=dates.filter(d=>d>=a).length,diff=shown-actual;if(Math.abs(diff)>Math.abs(best.diff))best={diff,player:side.players[r],role:r,gameDate:g.date,modelLatest:latest,shown,actual};}} for(const side of [g.first,g.second])for(let r=0;r<5;r++){const key=`${side.players[r]}|${r}`;if(!logs.has(key))logs.set(key,[]);logs.get(key).push(dayNumber(g.date));} latest=g.date;} console.log(JSON.stringify(best));'
+| {"diff":13,"player":"Viper (Park Do-hyeon)","role":3,"gameDate":"2026-03-16 13:11","modelLatest":"2026-03-08 12:04","shown":167,"actual":154}
+The check found the largest discrepancy was 13 games: Viper’s role 3 count was 167 shown versus 154 actual.
+! Running: node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const current=new Set(); for(const g of games) if(g.date>="2026-06-01") for(const t of [g.first.team,g.second.team]) current.add(t); const series=new Map(); for(const g of games) if(g.fearless){const s=series.get(g.series)??{n:0,teams:new Set(),date:g.date};s.n++;s.teams.add(g.first.team);s.teams.add(g.second.team);series.set(g.series,s);} const example=[...series].find(([,s])=>s.n===2&&[...s.teams].some(t=>current.has(t))); console.log(JSON.stringify({twoGameExample:example&&{id:example[0],date:example[1].date,teams:[...example[1].teams]},teamsInSelector:[...example[1].teams].filter(t=>current.has(t))}));'
+! Running: node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const current=new Map();for(const g of games)if(g.date>="2026-06-01")for(const t of [g.first.team,g.second.team])current.set(t,(current.get(t)??0)+1);const seen=new Set(), series=new Map();for(const g of games){const valid=g.fearless&&[g.first.team,g.second.team].some(t=>(current.get(t)??0)>=10);if(valid)for(const side of [g.first,g.second])for(let r=0;r<5;r++){const key=`${side.players[r]}|${r}`;if(!seen.has(key)){const s=series.get(g.series)??{n:0,teams:[g.first.team,g.second.team],date:g.date,player:side.players[r],role:r};s.n++;series.set(g.series,s);}}for(const side of [g.first,g.second])for(let r=0;r<5;r++)seen.add(`${side.players[r]}|${r}`);}const item=[...series].find(([,s])=>s.n>=3);console.log(JSON.stringify(item&&{series:item[0],...item[1]}));'
+● node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const current=new Map();for(const g of games)if(g.date>="2026-06-01")for(const t of [g.first.team,g.second.team])current.set(t,(current.get(t)??0)+1);const seen=new Set(), series=new Map();for(const g of games){const valid=g.fearless&&[g.first.team,g.second.team].some(t=>(current.get(t)??0)>=10);if(valid)for(const side of [g.first,g.second])for(let r=0;r<5;r++){const key=`${side.players[r]}|${r}`;if(!seen.has(key)){const s=series.get(g.series)??{n:0,teams:[g.first.team,g.second.team],date:g.date,player:side.players[r],role:r};s.n++;series.set(g.series,s);}}for(const side of [g.first,g.second])for(let r=0;r<5;r++)seen.add(`${side.players[r]}|${r}`);}const item=[...series].find(([,s])=>s.n>=3);console.log(JSON.stringify(item&&{series:item[0],...item[1]}));'
+| {"series":"LPL/2025 Season/Split 1_Week 1_1","n":10,"teams":["Weibo Gaming","Oh My God"],"date":"2025-01-12 09:24","player":"Breathe","role":0}
+A qualifying series was found: Weibo Gaming vs. Oh My God on January 12, 2025, with 10 recorded entries.
+● node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))); const current=new Set(); for(const g of games) if(g.date>="2026-06-01") for(const t of [g.first.team,g.second.team]) current.add(t); const series=new Map(); for(const g of games) if(g.fearless){const s=series.get(g.series)??{n:0,teams:new Set(),date:g.date};s.n++;s.teams.add(g.first.team);s.teams.add(g.second.team);series.set(g.series,s);} const example=[...series].find(([,s])=>s.n===2&&[...s.teams].some(t=>current.has(t))); console.log(JSON.stringify({twoGameExample:example&&{id:example[0],date:example[1].date,teams:[...example[1].teams]},teamsInSelector:[...example[1].teams].filter(t=>current.has(t))}));'
+| {"twoGameExample":{"id":"LCK/2025 Season/Cup_Week 1_5","date":"2025-01-17 08:08","teams":["Gen.G","Hanwha Life Esports"]},"teamsInSelector":["Gen.G","Hanwha Life Esports"]}
+A two-game fearless series was found involving Gen.G and Hanwha Life Esports, both of which appear in the selector’s teams.
+● TASK RESULT
+Static review found issues in data leakage, coach-facing figures, replay/plan state, and keyboard focus. No files were changed.
+### Changes
+- **1. Historical replay parameters leak future data — high.** `scripts/fit.mjs:6,11-24` fits `web/engine/weights.js:1-2` on July–December 2025 picks, while `web/app.js:35-45,285-287` lets current teams replay 2025 series; a replay from October 2025 therefore uses weights informed by later picks. Separately, `scripts/win-study.mjs:14-35` fits the comfort coefficient on all available games, including the replayed game and later outcomes, then `web/engine/planner.js:4-7,40-45` uses it in ban predictions. Smallest fix: use parameters fitted strictly before each replay date, or disable historical predictions where that is not possible.
+- **2. Coach-facing figures can be wrong — high.** `web/engine/pool-model.js:106-109` anchors “last year” to `model.latest`, not the selected game date; `web/app.js:204-206,223-226` displays that count/record. For Viper on March 16, 2026, the displayed window would count 167 games, versus 154 in the year before the match (latest ingested game was March 8). With no prior games, `record()` also calls `slice` on `null`, so selecting the first replay (Weibo Gaming–Oh My God, Jan. 12, 2025) throws. Pass the selected date into `record()` and handle an empty model. Also, `web/engine/planner.js:90` treats `shareOn() === null` (`pool-model.js:97-102`) as 100% burned, making `web/app.js:207` show 0% open for a player with no history; report unknown or use an explicit no-history fallback instead.
+- **3. BO3 sweeps disappear from replay — high.** `web/app.js:44` filters out series with fewer than three games, so the 2–0 Gen.G–Hanwha Life Esports series from Jan. 17, 2025 is omitted even though both teams are selectable and plan mode supports BO3. Include completed 2-game series in the replay list.
+- **4. Plan mode can corrupt its game sequence — high.** At `web/app.js:158-168`, “No ban” stores `''`, but `bansOf()` filters it out; `started` stays false, disabling Undo and leaving the first-picker checkbox enabled after the draft has begun. Detect filled actions including empty bans. Also, `web/app.js:152-156` appends a new game every time a winner is selected; revisiting a completed game via `web/app.js:110` and selecting its winner again can append a phantom game. Only append when finishing the current unfinished game.
+- **5. Replay step controls lose keyboard focus — high.** `web/app.js:120` calls `render()` without preserving focus, and `web/app.js:302` replaces the whole app DOM. Activating Back/Next step/Show result removes the focused button, leaving keyboard and screen-reader users without focus on the updated controls. Preserve focus after rendering or update the controls in place, and announce the step/result.
+### Verification
+- Read all requested files and ran read-only checks against the packed data to confirm date ordering and the concrete replay examples; tests were not run because no files were changed.
+
+real	3m1.702s
+user	0m13.550s
+sys	0m3.837s

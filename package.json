@@ -10,6 +10,11 @@
     "build:data": "node scripts/build-dataset.mjs",
     "backtest": "node scripts/backtest.mjs",
     "test": "node --test",
-    "dev": "python3 -m http.server 4173 -d web"
+    "dev": "python3 -m http.server 4173 -d web",
+    "fit": "node scripts/fit.mjs",
+    "study": "node scripts/win-study.mjs && node scripts/ban-check.mjs"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

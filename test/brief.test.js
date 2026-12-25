@@ -33,18 +33,18 @@ test('draftBrief formats the date, grouped fearless champions, player pools, and
   });
 
   assert.equal(brief, [
-    'Cloud9 vs Karmine Corp, game 2 of 5 — 2026-10-15',
+    'Cloud9 vs Karmine Corp, game 2 of 5, 2026-10-15',
     'Gone: G1 Rumble, Vi. G2 Lee Sin.',
     '',
     'Hazel (Top): 75% open; Aatrox 50%, Camille 30%, Gwen 20%.',
     'Jankos (Jungle): 60% open; Lee Sin 45%, Vi 35%, Jarvan IV 20%.',
     '',
     'Bans to talk about:',
-    'Rumble — Hazel: 40%, 3-2',
-    'Vi — Jankos: 30%, 1-3',
-    'Ahri — Player 3: 20%, 2-1',
-    'Gwen — Player 4: 10%, 1-1',
-    'Jinx — Player 5: 8%, 1-0',
+    'Rumble, Hazel: 40%, 3-2',
+    'Vi, Jankos: 30%, 1-3',
+    'Ahri, Player 3: 20%, 2-1',
+    'Gwen, Player 4: 10%, 1-1',
+    'Jinx, Player 5: 8%, 1-0',
   ].join('\n'));
 });
 
@@ -52,5 +52,5 @@ test('draftBrief calls an unused series clear and keeps the bans section when em
   assert.equal(draftBrief({
     us: 'Us', them: 'Them', n: 1, bestOf: 3, date: '2026-01-02', used: new Map(),
     forecast: [], likely: [], bans: [],
-  }), 'Us vs Them, game 1 of 3 — 2026-01-02\nGone: nothing yet.\n\nBans to talk about:');
+  }), 'Us vs Them, game 1 of 3, 2026-01-02\nGone: nothing yet.\n\nBans to talk about:');
 });

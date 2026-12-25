@@ -14,7 +14,7 @@ export function draftBrief(s) {
   const gone = grouped.size
     ? `Gone: ${[...grouped].sort(([a], [b]) => a - b).map(([game, champions]) => `G${game} ${champions.join(', ')}`).join('. ')}.`
     : 'Gone: nothing yet.';
-  const lines = [`${s.us} vs ${s.them}, game ${s.n} of ${s.bestOf} — ${s.date.slice(0, 10)}`, gone];
+  const lines = [`${s.us} vs ${s.them}, game ${s.n} of ${s.bestOf}, ${s.date.slice(0, 10)}`, gone];
 
   if (s.likely.length) {
     lines.push('');
@@ -23,13 +23,13 @@ export function draftBrief(s) {
       const left = forecast.games.find((game) => game.n === s.n).left;
       const top = [...dist].sort((a, b) => b.p - a.p).slice(0, 3)
         .map(({ champion, p }) => `${champion} ${percent(p)}`).join(', ');
-      lines.push(`${shortName(player)} (${roleName(role)}): ${percent(left)} open; ${top}.`);
+      lines.push(`${shortName(player)} (${roleName(role)}): ${left === null ? 'no games on record' : `${percent(left)} open`}; ${top}.`);
     }
   }
 
   lines.push('', 'Bans to talk about:');
   for (const { champion, player, chance, record } of s.bans.slice(0, 5)) {
-    lines.push(`${champion} — ${shortName(player)}: ${percent(chance)}, ${record.wins}-${record.games - record.wins}`);
+    lines.push(`${champion}, ${shortName(player)}: ${percent(chance)}, ${record.wins}-${record.games - record.wins}`);
   }
   return lines.join('\n');
 }

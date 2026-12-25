@@ -1,11 +1,11 @@
 import { ROLES } from './dataset.js';
 
 /**
- * Win value of comfort, from scripts/win-study.mjs: 5,185 fearless-era games, controlling for team rating and side.
- * One unit is the team's mean ln(1 + recent games on the champion picked). Standard error 0.088.
+ * Win value of comfort, from scripts/win-study.mjs, controlling for team rating and side.
+ * One unit is the team's mean ln(1 + recent games on the champion picked).
+ * Replays of 2026 series use the value fitted on 2025 alone, so a replay never leans on its own result.
  */
-export const COMFORT_LOGIT = 0.277;
-export const COMFORT_SE = 0.088;
+export const COMFORT = { replay: 0.348, plan: 0.277 };
 /** Near an even game, one logit is worth about 25 points of win rate. */
 const toPoints = (logit) => logit * 25;
 const comfortOf = (own) => Math.log1p(own);
@@ -27,7 +27,7 @@ export function lineupForecast(model, roster, context) {
  * Ranks bans by what they take from the opponent, minus what they take from us, since a banned champion is gone for both.
  * `cost` is in points of win rate and only covers comfort. It says nothing about how strong the champion is this patch.
  */
-export function banBoard(model, theirs, ours, context, { limit = 12, lockedThem = [], lockedUs = [] } = {}) {
+export function banBoard(model, theirs, ours, context, { limit = 12, lockedThem = [], lockedUs = [], comfort = COMFORT.replay } = {}) {
   // A player who has already picked can no longer lose anything to a ban.
   const settle = (lineup, locked) => lineup.map((l) => (locked[l.role] ? { ...l, dist: [] } : l));
   const them = settle(lineupForecast(model, theirs, context), lockedThem);
@@ -37,13 +37,13 @@ export function banBoard(model, theirs, ours, context, { limit = 12, lockedThem 
   const names = new Set(them.flatMap(({ dist }) => dist.slice(0, 10).map((d) => d.champion)));
   const rows = [...names].map((champion) => {
     const holder = them.map((l) => ({ ...l, hit: l.dist.find((d) => d.champion === champion) })).sort((a, b) => (b.hit?.p ?? 0) - (a.hit?.p ?? 0))[0];
-    const theirDrop = toPoints(COMFORT_LOGIT * drop(them, champion));
-    const ourDrop = toPoints(COMFORT_LOGIT * drop(us, champion));
+    const theirDrop = toPoints(comfort * drop(them, champion));
+    const ourDrop = toPoints(comfort * drop(us, champion));
     return {
       champion, player: holder.player, role: holder.role,
       chance: pickedBy(them, champion), ourChance: pickedBy(us, champion),
       theirDrop, ourDrop, cost: theirDrop - ourDrop,
-      record: model.record(holder.player, holder.role, champion),
+      record: model.record(holder.player, holder.role, champion, 365, context.date),
     };
   });
   return rows.sort((a, b) => b.cost - a.cost || b.chance - a.chance).slice(0, limit);
@@ -76,18 +76,20 @@ const draw = (dist, rand, taken) => {
 /**
  * Plays the rest of the series forward many times. Each game both teams draw champions from their forecasts,
  * no champion twice, and everything drawn is gone from the next game on.
- * Returns, for each opposing player and game, what they are likely to be on and how much of their recent pool is left.
+ * Returns, for each opposing player and game, what they are likely to be on and how much of their recent pool is left
+ * (null when the player has no games on record).
  */
 export function seriesForecast(model, theirs, ours, { date, league, from, bestOf, used, bans = [] }, { runs = 400, seed = 5 } = {}) {
   const games = Array.from({ length: bestOf - from + 1 }, (_, i) => from + i);
   const dists = games.map((n) => [theirs, ours].map((roster) => roster.map((player, role) => model.distribution(player, role, { date, league, n, excluded: new Set(used) }))));
   const rand = seeded(seed);
+  const known = theirs.map((player, role) => model.shareOn(player, role, []) !== null);
   const cells = theirs.map(() => games.map(() => ({ left: 0, picks: new Map() })));
   const order = ROLES.map((_, r) => r);
   for (let run = 0; run < runs; run++) {
     const gone = new Set(used);
     games.forEach((n, gi) => {
-      theirs.forEach((player, role) => { cells[role][gi].left += 1 - (model.shareOn(player, role, gone) ?? 1); });
+      theirs.forEach((player, role) => { if (known[role]) cells[role][gi].left += 1 - model.shareOn(player, role, gone); });
       const taken = new Set(gone);
       if (gi === 0) for (const b of bans) taken.add(b);
       for (let i = 4; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -103,7 +105,7 @@ export function seriesForecast(model, theirs, ours, { date, league, from, bestOf
   return theirs.map((player, role) => ({
     player, role,
     games: games.map((n, gi) => ({
-      n, left: cells[role][gi].left / runs,
+      n, left: known[role] ? cells[role][gi].left / runs : null,
       picks: [...cells[role][gi].picks].map(([champion, k]) => ({ champion, p: k / runs })).sort((a, b) => b.p - a.p).slice(0, 5),
     })),
   }));

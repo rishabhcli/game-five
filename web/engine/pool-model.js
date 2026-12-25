@@ -103,8 +103,9 @@ export class PoolModel {
   }
 
   /** Raw record behind a claim, so the UI can always show sample sizes. */
-  record(player, role, champion = null, sinceDays = 365) {
-    const from = dayNumber(this.latest) - sinceDays;
+  record(player, role, champion = null, sinceDays = 365, asOf = this.latest) {
+    if (!asOf) return { games: 0, wins: 0 };
+    const from = dayNumber(asOf) - sinceDays;
     const games = (this.log.get(`${player}|${role}`) ?? []).filter((g) => (!champion || g.champion === champion) && dayNumber(g.date) >= from);
     return { games: games.length, wins: games.filter((g) => g.won).length };
   }

@@ -1,0 +1,72 @@
+Junie 26.12.2 (4327.12) (pid=23669)
+Authenticated successfully
+● Found "test/**/*.js" 
+test/board.test.js
+test/brief.test.js
+test/pool-model.test.js
+● Opened file
+package.json
+The package configuration includes a test script that runs Node’s built-in test runner.
+● Opened file
+web/engine/planner.js
+The planner file was opened for inspection as part of reviewing the existing implementation before adding regression coverage.
+● Opened file
+web/engine/pool-model.js
+The pool model file was opened for inspection.
+● Opened file
+web/app.js [1 - 111]
+The app file was opened for inspection as part of reviewing the current code and test conventions.
+● Opened file
+web/engine/brief.js
+The brief-formatting file was opened for inspection.
+● Opened file
+web/engine/weights.js
+The weights file was opened; no changes were made.
+● Opened file
+docs/junie/03-review.log
+The review notes were opened. They list several reported issues in plan mode and replay controls, and state that tests were not run because no files were changed.
+● Opened file
+test/pool-model.test.js
+The pool model test file was opened for review; no changes or test results were reported.
+● Opened file
+web/engine/dataset.js
+The dataset module was opened; no changes were made.
+● Opened file
+test/brief.test.js
+Opened the existing `draftBrief` tests to review their fixtures and expected output.
+● Opened file
+test/board.test.js
+The existing board tests were opened to review their fixtures and expected behavior.
+● Edited files
+Created test/planner.test.js
+A new isolated test file was created with coverage for pool records, series forecasts, draft brief formatting, ban board behavior, and fearless date-range filtering. The file creation completed successfully.
+! Running: node --test
+● node --test
+| ✔ the 20-step sequence gives each team five bans and five picks (0.44275ms)
+| ...
+| ℹ todo 0
+| ℹ duration_ms 61.597917
+The complete test suite passed: all 19 tests succeeded, with no failures.
+! Running: git diff --check -- test/planner.test.js && git status --short
+● git diff --check -- test/planner.test.js && git status --short
+| M data/win-study.json
+| ...
+| ?? docs/junie/04-regressions.prompt.md
+| ?? test/planner.test.js
+The whitespace and diff check completed successfully. The status shows changes across multiple files, including the new planner test file.
+● TASK RESULT
+Added `test/planner.test.js` with hand-made game fixtures and the project’s real `WEIGHTS` to guard the requested planner and brief behaviors.
+### Changes
+- Added checks for empty/as-of `record()` behavior and forecast unknown pools, monotonic open share, deterministic results, and legal picks.
+- Covered null-share brief wording, locked/excluded ban-board entries, cost scaling/order, and fearless date-range draft shifts.
+### Verification
+- `node --test` — 19 tests passed.
+- `git diff --check -- test/planner.test.js` — passed.
+### Notes
+- Other modified and untracked files were already present in the working tree; they were not edited.
+# FILES
+Created test/planner.test.js
+
+real	1m17.845s
+user	0m10.666s
+sys	0m2.333s

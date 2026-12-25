@@ -49,7 +49,15 @@ function inv(A) { const n = A.length; const M = A.map((r, i) => [...r, ...r.map(
   for (let i = 0; i < n; i++) { let p = i; for (let r = i; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]]; const d = M[i][i]; M[i] = M[i].map((v) => v / d);
     for (let r = 0; r < n; r++) if (r !== i) { const f = M[r][i]; M[r] = M[r].map((v, c) => v - f * M[i][c]); } } return M.map((r) => r.slice(n)); }
 const out = {};
-for (const [name, data, cols] of [['all games', rows, [0, 1, 2, 3]], ['games 2+', rows.filter((r) => r.n >= 2), [0, 1, 2, 3, 4, 5, 6]], ['games 3+', rows.filter((r) => r.n >= 3), [0, 1, 2, 3, 4, 5, 6]], ['games 4-5', rows.filter((r) => r.n >= 4), [0, 1, 2, 3, 4, 5, 6]]]) {
+// In 2025 the first-pick team was always on blue side, so those two terms cannot be told apart that year.
+const before2026 = rows.filter((r) => r.date < '2026-01-01');
+const in2026 = rows.filter((r) => r.date >= '2026-01-01');
+for (const [name, data, cols] of [['2025', before2026, [1, 2, 3]], ['2026, held out', in2026, [0, 1, 2, 3]], ['all games', rows, [0, 1, 2, 3]], ['games 2+', rows.filter((r) => r.n >= 2), [0, 1, 2, 3, 4, 5, 6]], ['games 3+', rows.filter((r) => r.n >= 3), [0, 1, 2, 3, 4, 5, 6]], ['games 4-5', rows.filter((r) => r.n >= 4), [0, 1, 2, 3, 4, 5, 6]]]) {
   out[name] = { games: data.length, terms: logit(data, cols) }; console.log(`\n${name} (${data.length})`); console.table(out[name].terms);
 }
+const weightsOf = (name) => out[name].terms.map((t) => t.coef);
+const loss = (w, cols) => in2026.reduce((sum, r) => { const z = cols.reduce((a, c, i) => a + r.x[c] * w[i], 0); return sum + Math.log(1 + Math.exp(r.y ? -z : z)); }, 0) / in2026.length;
+const plain = logit(before2026, [1, 2]).map((t) => t.coef);
+out.heldOut = { games: in2026.length, withoutComfort: +loss(plain, [1, 2]).toFixed(4), withComfort: +loss(weightsOf('2025'), [1, 2, 3]).toFixed(4) };
+console.log('log loss on 2026', out.heldOut);
 await writeFile('data/win-study.json', JSON.stringify(out, null, 1));

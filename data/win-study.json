@@ -1,4 +1,56 @@
 {
+ "2025": {
+  "games": 2214,
+  "terms": [
+   {
+    "term": "elo gap /100",
+    "coef": 0.591,
+    "se": 0.045,
+    "z": 13.06
+   },
+   {
+    "term": "blue side",
+    "coef": 0.201,
+    "se": 0.046,
+    "z": 4.42
+   },
+   {
+    "term": "comfort of picks",
+    "coef": 0.348,
+    "se": 0.138,
+    "z": 2.52
+   }
+  ]
+ },
+ "2026, held out": {
+  "games": 2971,
+  "terms": [
+   {
+    "term": "intercept (first pick)",
+    "coef": -0.025,
+    "se": 0.04,
+    "z": -0.62
+   },
+   {
+    "term": "elo gap /100",
+    "coef": 0.466,
+    "se": 0.032,
+    "z": 14.56
+   },
+   {
+    "term": "blue side",
+    "coef": 0.174,
+    "se": 0.04,
+    "z": 4.38
+   },
+   {
+    "term": "comfort of picks",
+    "coef": 0.213,
+    "se": 0.114,
+    "z": 1.87
+   }
+  ]
+ },
  "all games": {
   "games": 5185,
   "terms": [
@@ -168,5 +220,10 @@
     "z": -0.64
    }
   ]
+ },
+ "heldOut": {
+  "games": 2971,
+  "withoutComfort": 0.6463,
+  "withComfort": 0.6455
  }
 }
