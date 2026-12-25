@@ -1,0 +1,130 @@
+import { ROLES } from './dataset.js';
+
+/**
+ * Win value of comfort, from scripts/win-study.mjs: 5,185 fearless-era games, controlling for team rating and side.
+ * One unit is the team's mean ln(1 + recent games on the champion picked). Standard error 0.088.
+ */
+export const COMFORT_LOGIT = 0.277;
+export const COMFORT_SE = 0.088;
+/** Near an even game, one logit is worth about 25 points of win rate. */
+const toPoints = (logit) => logit * 25;
+const comfortOf = (own) => Math.log1p(own);
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+const expectedComfort = (dist) => dist.reduce((sum, d) => sum + d.p * comfortOf(d.own), 0);
+const without = (dist, champion) => {
+  const cut = dist.find((d) => d.champion === champion);
+  if (!cut) return dist;
+  return dist.filter((d) => d !== cut).map((d) => ({ ...d, p: d.p / (1 - cut.p) }));
+};
+
+/** One prediction table per player. `excluded` is everything already used or banned. */
+export function lineupForecast(model, roster, context) {
+  return roster.map((player, role) => ({ player, role, dist: model.distribution(player, role, context) }));
+}
+
+/**
+ * Ranks bans by what they take from the opponent, minus what they take from us, since a banned champion is gone for both.
+ * `cost` is in points of win rate and only covers comfort. It says nothing about how strong the champion is this patch.
+ */
+export function banBoard(model, theirs, ours, context, { limit = 12, lockedThem = [], lockedUs = [] } = {}) {
+  // A player who has already picked can no longer lose anything to a ban.
+  const settle = (lineup, locked) => lineup.map((l) => (locked[l.role] ? { ...l, dist: [] } : l));
+  const them = settle(lineupForecast(model, theirs, context), lockedThem);
+  const us = settle(lineupForecast(model, ours, context), lockedUs);
+  const drop = (lineup, champion) => mean(lineup.map(({ dist }) => expectedComfort(dist) - expectedComfort(without(dist, champion))));
+  const pickedBy = (lineup, champion) => 1 - lineup.reduce((q, { dist }) => q * (1 - (dist.find((d) => d.champion === champion)?.p ?? 0)), 1);
+  const names = new Set(them.flatMap(({ dist }) => dist.slice(0, 10).map((d) => d.champion)));
+  const rows = [...names].map((champion) => {
+    const holder = them.map((l) => ({ ...l, hit: l.dist.find((d) => d.champion === champion) })).sort((a, b) => (b.hit?.p ?? 0) - (a.hit?.p ?? 0))[0];
+    const theirDrop = toPoints(COMFORT_LOGIT * drop(them, champion));
+    const ourDrop = toPoints(COMFORT_LOGIT * drop(us, champion));
+    return {
+      champion, player: holder.player, role: holder.role,
+      chance: pickedBy(them, champion), ourChance: pickedBy(us, champion),
+      theirDrop, ourDrop, cost: theirDrop - ourDrop,
+      record: model.record(holder.player, holder.role, champion),
+    };
+  });
+  return rows.sort((a, b) => b.cost - a.cost || b.chance - a.chance).slice(0, limit);
+}
+
+/** Small seeded generator, so the same board always gives the same forecast. */
+export function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const draw = (dist, rand, taken) => {
+  let sum = 0;
+  for (const d of dist) if (!taken.has(d.champion)) sum += d.p;
+  let u = rand() * sum;
+  let last = null;
+  for (const d of dist) {
+    if (taken.has(d.champion)) continue;
+    last = d;
+    u -= d.p;
+    if (u <= 0) return d;
+  }
+  return last;
+};
+
+/**
+ * Plays the rest of the series forward many times. Each game both teams draw champions from their forecasts,
+ * no champion twice, and everything drawn is gone from the next game on.
+ * Returns, for each opposing player and game, what they are likely to be on and how much of their recent pool is left.
+ */
+export function seriesForecast(model, theirs, ours, { date, league, from, bestOf, used, bans = [] }, { runs = 400, seed = 5 } = {}) {
+  const games = Array.from({ length: bestOf - from + 1 }, (_, i) => from + i);
+  const dists = games.map((n) => [theirs, ours].map((roster) => roster.map((player, role) => model.distribution(player, role, { date, league, n, excluded: new Set(used) }))));
+  const rand = seeded(seed);
+  const cells = theirs.map(() => games.map(() => ({ left: 0, picks: new Map() })));
+  const order = ROLES.map((_, r) => r);
+  for (let run = 0; run < runs; run++) {
+    const gone = new Set(used);
+    games.forEach((n, gi) => {
+      theirs.forEach((player, role) => { cells[role][gi].left += 1 - (model.shareOn(player, role, gone) ?? 1); });
+      const taken = new Set(gone);
+      if (gi === 0) for (const b of bans) taken.add(b);
+      for (let i = 4; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      for (const role of order) for (const team of rand() < 0.5 ? [0, 1] : [1, 0]) {
+        const pick = draw(dists[gi][team][role], rand, taken);
+        if (!pick) continue;
+        taken.add(pick.champion);
+        gone.add(pick.champion);
+        if (team === 0) { const m = cells[role][gi].picks; m.set(pick.champion, (m.get(pick.champion) ?? 0) + 1); }
+      }
+    });
+  }
+  return theirs.map((player, role) => ({
+    player, role,
+    games: games.map((n, gi) => ({
+      n, left: cells[role][gi].left / runs,
+      picks: [...cells[role][gi].picks].map(([champion, k]) => ({ champion, p: k / runs })).sort((a, b) => b.p - a.p).slice(0, 5),
+    })),
+  }));
+}
+
+/** How a team's draft changes with series depth. Counts only, so a coach can judge the sample. */
+export function draftShifts(games, team, { since = '0000', until = '9999' } = {}) {
+  const mine = games.filter((g) => g.fearless && g.date >= since && g.date < until && (g.first.team === team || g.second.team === team));
+  const bucket = (n) => (n === 1 ? 'Game 1' : n === 2 ? 'Game 2' : 'Games 3-5');
+  const out = Object.fromEntries(['Game 1', 'Game 2', 'Games 3-5'].map((k) => [k, { games: 0, wins: 0, champions: new Set(), picks: new Map(), bans: new Map(), firstRole: new Map() }]));
+  const bump = (m, k) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const g of mine) {
+    const b = out[bucket(g.n)];
+    const side = g.first.team === team ? g.first : g.second;
+    b.games++;
+    if (g.winner === team) b.wins++;
+    side.comp.forEach((c) => { b.champions.add(c); bump(b.picks, c); });
+    side.bans.filter(Boolean).forEach((c) => bump(b.bans, c));
+    const role = side.comp.indexOf(side.picks[0]);
+    if (role >= 0) bump(b.firstRole, ROLES[role]);
+  }
+  const top = (m, k) => [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(b[0])).slice(0, k).map(([name, count]) => ({ name, count }));
+  return Object.entries(out).map(([label, b]) => ({ label, games: b.games, wins: b.wins, unique: b.champions.size, picks: top(b.picks, 6), bans: top(b.bans, 6), firstRole: top(b.firstRole, 5) }));
+}

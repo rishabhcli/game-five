@@ -1,0 +1,15 @@
+{
+  "name": "game-five",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fearless draft series planner for League of Legends coaching staff",
+  "license": "MIT",
+  "scripts": {
+    "fetch": "node scripts/fetch-drafts.mjs",
+    "build:data": "node scripts/build-dataset.mjs",
+    "backtest": "node scripts/backtest.mjs",
+    "test": "node --test",
+    "dev": "python3 -m http.server 4173 -d web"
+  }
+}

@@ -1,0 +1,80 @@
+Junie 26.12.2 (4327.12) (pid=12661): log file: /Users/m5-max/.junie/logs/log-2026-12-24_220420-pid-12661.log
+Authenticated successfully
+[38;5;78m●[0m [1mSearched "test/*.test.js" [0m
+[38;5;247mNo matches found[0m
+[38;5;78m●[0m [1mOpened file[0m
+[38;5;247mweb/engine/pool-model.js[0m
+[38;5;247mThe pool model implementation was opened for inspection; no changes were made.[0m
+[38;5;78m●[0m [1mOpened file[0m
+[38;5;247mpackage.json[0m
+[38;5;247mThe package uses Node’s built-in test runner via the `npm test` script.[0m
+[38;5;78m●[0m [1mOpened file[0m
+[38;5;247mweb/engine/dataset.js[0m
+[38;5;247mThe dataset module was opened to inspect its API as preparation for adding the requested tests.[0m
+[38;5;78m●[0m [1mSearched "test/**" [0m
+[38;5;247mNo matches found[0m
+[38;5;78m●[0m [1mFound "web/engine/**" [0m
+[38;5;247mweb/engine/dataset.js[0m
+[38;5;247mweb/engine/pool-model.js[0m
+[38;5;247mweb/engine/weights.js[0m
+[38;5;78m●[0m [1mFound "new PoolModel|\.shareOn\(|\.record\(|unpack\(" [0m
+[38;5;247mscripts/backtest.mjs [6—10][0m
+[38;5;247mscripts/backtest.mjs [21—25][0m
+[38;5;247mscripts/fit.mjs [5—10][0m
+[38;5;247mscripts/win-study.mjs [5—10][0m
+[38;5;247mscripts/win-study.mjs [19—23][0m
+[38;5;247m...[0m
+[38;5;247m1 files more[0m
+[38;5;78m●[0m [1mEdited files[0m
+[38;5;247mCreated test/pool-model.test.js[0m
+[38;5;247mAdded a new test suite covering dataset unpacking, date and name helpers, pool distributions, recency fading, shares, records, and cross-role leakage. The file was created successfully.[0m
+[38;5;247m! Running: [39;1mnode --test[0m
+[38;5;203m●[0m [1mnode --test[0m
+[38;5;241m| ✖ unpack expands a two-game packed fixture and converts missing bans to null (0.638708ms)[0m
+[38;5;241m| ...[0m
+[38;5;241m| diff: 'simple'[0m
+[38;5;241m| }[0m
+[38;5;78m●[0m [1mEdited files[0m
+[38;5;247mUpdated test/pool-model.test.js[0m
+[38;5;247mThe test fixtures were corrected, and the leakage test now checks whether another player’s Jungle game affects Alice’s Top distribution. The test file was updated.[0m
+[38;5;247m! Running: [39;1mnode --test[0m
+[38;5;78m●[0m [1mnode --test[0m
+[38;5;241m| ✔ unpack expands a two-game packed fixture and converts missing bans to null (0.794ms)[0m
+[38;5;241m| ...[0m
+[38;5;241m| ℹ todo 0[0m
+[38;5;241m| ℹ duration_ms 71.524709[0m
+[38;5;247mAll 7 tests passed, including the test confirming that another player’s Jungle game does not affect Alice’s Top distribution.[0m
+[38;5;78m●[0m [1mEdited files[0m
+[38;5;247mUpdated test/pool-model.test.js[0m
+[38;5;247mThe tests were updated to use non-uniform weights for the sorting check and a full synthetic game for the Jungle data-leakage check. The file update completed.[0m
+[38;5;247m! Running: [39;1mnode --test[0m
+[38;5;78m●[0m [1mnode --test[0m
+[38;5;241m| ✔ unpack expands a two-game packed fixture and converts missing bans to null (0.637459ms)[0m
+[38;5;241m| ...[0m
+[38;5;241m| ℹ todo 0[0m
+[38;5;241m| ℹ duration_ms 48.003459[0m
+[38;5;247mAll seven tests passed, including the checks for player-specific recency weighting and preventing another player’s Jungle games from affecting Alice’s Top distribution.[0m
+[38;5;247m! Running: [39;1mgit diff -- test/pool-model.test.js[0m
+[38;5;78m●[0m [1mgit diff -- test/pool-model.test.js[0m
+[38;5;247mThe diff review returned no changes in the requested test file.[0m
+[38;5;247m! Running: [39;1mgit status --short[0m
+[38;5;78m●[0m [1mgit status --short[0m
+[38;5;241m| ?? .gitignore[0m
+[38;5;241m| ...[0m
+[38;5;241m| ?? test/[0m
+[38;5;241m| ?? web/[0m
+[38;5;247mThe working tree contains untracked changes across several areas, including the test directory; no tracked-file modifications were reported.[0m
+[38;5;78m●[0m [1mTASK RESULT[0m
+[38;5;247mAdded `test/pool-model.test.js` with synthetic game fixtures covering dataset unpacking and the requested `PoolModel` behaviors.[0m
+[38;5;247m### Changes[0m
+[38;5;247m- Added a packed two-game unpack fixture, including `-1` ban conversion, plus short-name and calendar-day checks.[0m
+[38;5;247m- Covered normalized/sorted/excluded distributions, exact 30-day half-life decay, player champion shares, record filters, and player/role isolation.[0m
+[38;5;247m- Left engine code unchanged.[0m
+[38;5;247m### Verification[0m
+[38;5;247m- `node --test` — 7 tests passed.[0m
+[38;5;247m# FILES[0m
+[38;5;247mCreated test/pool-model.test.js[0m
+
+real	1m44.303s
+user	0m12.530s
+sys	0m3.206s

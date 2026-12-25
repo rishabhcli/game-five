@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Five: fearless draft planner</title>
+<meta name="description" content="See which champions a team will have left in games 3, 4 and 5 of a fearless series, and what each ban takes from them.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='2' fill='%231b1d1a'/><path d='M4 3h8v2H6v2h3.5a3 3 0 0 1 0 6H4v-2h5.4a1 1 0 0 0 0-2H4z' fill='%23f3f1ea'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <h1>Game Five</h1>
+  <div class="tabs" role="tablist" aria-label="Mode">
+    <button role="tab" id="tab-replay" data-mode="replay">Replay a series</button>
+    <button role="tab" id="tab-plan" data-mode="plan">Plan a series</button>
+  </div>
+  <div class="setup" id="setup"></div>
+  <div class="bar-end">
+    <button class="plain" id="print">Print sheet</button>
+    <button class="plain" id="open-method">Method</button>
+  </div>
+</header>
+<main id="app" aria-live="off"><p class="loading">Loading 5,784 pro drafts</p></main>
+<dialog id="evidence" aria-labelledby="evidence-title"></dialog>
+<dialog id="method" aria-labelledby="method-title"></dialog>
+<footer>
+  <p>Draft data from <a href="https://lol.fandom.com" rel="noopener">Leaguepedia</a>, CC BY-SA 3.0. Game Five isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

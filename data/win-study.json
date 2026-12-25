@@ -1,0 +1,172 @@
+{
+ "all games": {
+  "games": 5185,
+  "terms": [
+   {
+    "term": "intercept (first pick)",
+    "coef": -0.013,
+    "se": 0.031,
+    "z": -0.43
+   },
+   {
+    "term": "elo gap /100",
+    "coef": 0.509,
+    "se": 0.026,
+    "z": 19.49
+   },
+   {
+    "term": "blue side",
+    "coef": 0.185,
+    "se": 0.031,
+    "z": 6.03
+   },
+   {
+    "term": "comfort of picks",
+    "coef": 0.277,
+    "se": 0.088,
+    "z": 3.16
+   }
+  ]
+ },
+ "games 2+": {
+  "games": 3142,
+  "terms": [
+   {
+    "term": "intercept (first pick)",
+    "coef": 0.046,
+    "se": 0.046,
+    "z": 1
+   },
+   {
+    "term": "elo gap /100",
+    "coef": 0.466,
+    "se": 0.038,
+    "z": 12.34
+   },
+   {
+    "term": "blue side",
+    "coef": 0.158,
+    "se": 0.04,
+    "z": 3.96
+   },
+   {
+    "term": "comfort of picks",
+    "coef": 0.125,
+    "se": 0.129,
+    "z": 0.97
+   },
+   {
+    "term": "pool burned",
+    "coef": -0.547,
+    "se": 0.548,
+    "z": -1
+   },
+   {
+    "term": "comfort picks left",
+    "coef": 0.279,
+    "se": 0.128,
+    "z": 2.17
+   },
+   {
+    "term": "won previous game",
+    "coef": 0.081,
+    "se": 0.046,
+    "z": 1.76
+   }
+  ]
+ },
+ "games 3+": {
+  "games": 1365,
+  "terms": [
+   {
+    "term": "intercept (first pick)",
+    "coef": 0.024,
+    "se": 0.071,
+    "z": 0.34
+   },
+   {
+    "term": "elo gap /100",
+    "coef": 0.527,
+    "se": 0.063,
+    "z": 8.41
+   },
+   {
+    "term": "blue side",
+    "coef": 0.14,
+    "se": 0.06,
+    "z": 2.32
+   },
+   {
+    "term": "comfort of picks",
+    "coef": 0.259,
+    "se": 0.199,
+    "z": 1.31
+   },
+   {
+    "term": "pool burned",
+    "coef": 0.613,
+    "se": 0.918,
+    "z": 0.67
+   },
+   {
+    "term": "comfort picks left",
+    "coef": 0.44,
+    "se": 0.214,
+    "z": 2.06
+   },
+   {
+    "term": "won previous game",
+    "coef": 0.018,
+    "se": 0.069,
+    "z": 0.27
+   }
+  ]
+ },
+ "games 4-5": {
+  "games": 384,
+  "terms": [
+   {
+    "term": "intercept (first pick)",
+    "coef": -0.041,
+    "se": 0.133,
+    "z": -0.3
+   },
+   {
+    "term": "elo gap /100",
+    "coef": 0.509,
+    "se": 0.138,
+    "z": 3.7
+   },
+   {
+    "term": "blue side",
+    "coef": 0.254,
+    "se": 0.113,
+    "z": 2.24
+   },
+   {
+    "term": "comfort of picks",
+    "coef": 0.184,
+    "se": 0.381,
+    "z": 0.48
+   },
+   {
+    "term": "pool burned",
+    "coef": -2.312,
+    "se": 1.963,
+    "z": -1.18
+   },
+   {
+    "term": "comfort picks left",
+    "coef": -0.157,
+    "se": 0.435,
+    "z": -0.36
+   },
+   {
+    "term": "won previous game",
+    "coef": -0.083,
+    "se": 0.128,
+    "z": -0.64
+   }
+  ]
+ }
+}
