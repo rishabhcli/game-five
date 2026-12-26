@@ -27,6 +27,23 @@ try {
     await page.locator('.method-link').click();
     assert.match(await page.locator('#method').innerText(), /Before the first ban/);
     await fits(); await page.keyboard.press('Escape');
+    if (width === 1440) {
+      await page.route('**/data/ban-check.json*',r=>r.fulfill({json:{board:{}}}));
+      await page.locator('#open-study').click();
+      await page.getByText('Retry comparison').waitFor({timeout:5000});
+      await page.unroute('**/data/ban-check.json*');
+      await page.getByText('Retry comparison').click();
+    } else await page.locator('#open-study').click();
+    const study = page.locator('#ban-test');
+    await study.locator('#study-result').waitFor({timeout:8000});
+    assert.match(await study.innerText(),/650 team views in 343 series/);
+    assert.match(await study.innerText(),/191 .29.4%.*221 .34.0%/);
+    await fits(); await study.locator('summary').click();
+    assert.match(await study.innerText(),/90 versus -9/);
+    await study.locator('#study-depth').selectOption('games 3-5');
+    assert.match(await study.innerText(),/156 team views in 105 series/);
+    await fits(); await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'open-study');
     await page.locator('.trade .link').click();
     assert.match(await page.locator('#evidence').innerText(), /Canna on Ambessa/);
     await fits(); await page.keyboard.press('Escape');

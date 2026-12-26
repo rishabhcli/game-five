@@ -38,5 +38,207 @@
    "banned": 1288,
    "onTarget": 0
   }
+ },
+ "window": [
+  "2026-01-01",
+  "2026-11-14"
+ ],
+ "paired": {
+  "views": 5636,
+  "series": 1021,
+  "agree": 39,
+  "agreeOpen": 7,
+  "bothBanned": 1474,
+  "boardBannedOnly": 369,
+  "contestedBannedOnly": 3136,
+  "shared": {
+   "n": 657,
+   "series": 344,
+   "boardOnly": 137,
+   "contestedOnly": 167,
+   "both": 57,
+   "neither": 296,
+   "boardUs": 104,
+   "contestedUs": 233,
+   "gap": -0.04566,
+   "ci95": [
+    -0.09502,
+    0
+   ],
+   "netGap": 0.15068,
+   "netCi95": [
+    0.07975,
+    0.21451
+   ]
+  },
+  "different": {
+   "n": 650,
+   "series": 343,
+   "boardOnly": 137,
+   "contestedOnly": 167,
+   "both": 54,
+   "neither": 292,
+   "boardUs": 101,
+   "contestedUs": 230,
+   "gap": -0.04615,
+   "ci95": [
+    -0.09516,
+    -0.00146
+   ],
+   "netGap": 0.15231,
+   "netCi95": [
+    0.08226,
+    0.21664
+   ]
+  }
+ },
+ "byDepth": {
+  "game 1": {
+   "views": 2042,
+   "series": 1021,
+   "agree": 3,
+   "agreeOpen": 1,
+   "bothBanned": 427,
+   "boardBannedOnly": 139,
+   "contestedBannedOnly": 1191,
+   "shared": {
+    "n": 285,
+    "series": 196,
+    "boardOnly": 53,
+    "contestedOnly": 82,
+    "both": 17,
+    "neither": 133,
+    "boardUs": 46,
+    "contestedUs": 112,
+    "gap": -0.10175,
+    "ci95": [
+     -0.16949,
+     -0.03093
+    ],
+    "netGap": 0.12982,
+    "netCi95": [
+     0.04068,
+     0.22509
+    ]
+   },
+   "different": {
+    "n": 284,
+    "series": 196,
+    "boardOnly": 53,
+    "contestedOnly": 82,
+    "both": 17,
+    "neither": 132,
+    "boardUs": 46,
+    "contestedUs": 112,
+    "gap": -0.10211,
+    "ci95": [
+     -0.17014,
+     -0.03103
+    ],
+    "netGap": 0.13028,
+    "netCi95": [
+     0.04096,
+     0.22535
+    ]
+   }
+  },
+  "game 2": {
+   "views": 2042,
+   "series": 1021,
+   "agree": 9,
+   "agreeOpen": 2,
+   "bothBanned": 536,
+   "boardBannedOnly": 126,
+   "contestedBannedOnly": 1168,
+   "shared": {
+    "n": 212,
+    "series": 150,
+    "boardOnly": 47,
+    "contestedOnly": 46,
+    "both": 24,
+    "neither": 95,
+    "boardUs": 30,
+    "contestedUs": 65,
+    "gap": 0.00472,
+    "ci95": [
+     -0.08293,
+     0.08716
+    ],
+    "netGap": 0.16981,
+    "netCi95": [
+     0.05314,
+     0.28372
+    ]
+   },
+   "different": {
+    "n": 210,
+    "series": 148,
+    "boardOnly": 47,
+    "contestedOnly": 46,
+    "both": 23,
+    "neither": 94,
+    "boardUs": 29,
+    "contestedUs": 64,
+    "gap": 0.00476,
+    "ci95": [
+     -0.08252,
+     0.09091
+    ],
+    "netGap": 0.17143,
+    "netCi95": [
+     0.04878,
+     0.29384
+    ]
+   }
+  },
+  "games 3-5": {
+   "views": 1552,
+   "series": 565,
+   "agree": 27,
+   "agreeOpen": 4,
+   "bothBanned": 511,
+   "boardBannedOnly": 104,
+   "contestedBannedOnly": 777,
+   "shared": {
+    "n": 160,
+    "series": 106,
+    "boardOnly": 37,
+    "contestedOnly": 39,
+    "both": 16,
+    "neither": 68,
+    "boardUs": 28,
+    "contestedUs": 56,
+    "gap": -0.0125,
+    "ci95": [
+     -0.11258,
+     0.07975
+    ],
+    "netGap": 0.1625,
+    "netCi95": [
+     0.01258,
+     0.30573
+    ]
+   },
+   "different": {
+    "n": 156,
+    "series": 105,
+    "boardOnly": 37,
+    "contestedOnly": 39,
+    "both": 14,
+    "neither": 66,
+    "boardUs": 26,
+    "contestedUs": 54,
+    "gap": -0.01282,
+    "ci95": [
+     -0.11688,
+     0.08805
+    ],
+    "netGap": 0.16667,
+    "netCi95": [
+     0.01987,
+     0.31469
+    ]
+   }
+  }
  }
 }

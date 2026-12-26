@@ -14,3 +14,13 @@ export function grade(opening, picks) {
   });
   return { rows, hits:rows.filter(r => r.hit).length };
 }
+
+/** Most frequently picked or banned worldwide, with the same exclusions as the board.
+ * A common decay factor leaves the order of the raw presence counts unchanged. */
+export function mostContested(model, excluded) {
+  let best = null, score = -Infinity;
+  for (const [champion, count] of model.presence.raw) {
+    if (!excluded.has(champion) && count > score) { best = champion; score = count; }
+  }
+  return best;
+}

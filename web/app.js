@@ -4,6 +4,7 @@ import { WEIGHTS } from './engine/opening.js';
 import { COMFORT, banBoard, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
 import { alternative, grade } from './engine/decision.js';
 import { draftBrief } from './engine/brief.js';
+import { banStudy } from './ban-study.js';
 import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot, resolveEntry, bounded } from './engine/board.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,6 +31,7 @@ const REPLAY_FROM = '2026-01-01';
 const DEFAULT_SERIES = { us: 'Cloud9', them: 'Karmine Corp', date: '2026-10-15' };
 let games = [];
 let backtest = null;
+let showBanStudy;
 let teams = [];
 const savedModes = new Map();
 const state = { mode: 'replay', us: 'Cloud9', them: 'Karmine Corp', seriesId: null, game: 0, step: 0, view: 'them', bestOf: 5, plan: [], entry: null };
@@ -288,9 +290,10 @@ function bans(s) {
   const board = s.boardRows;
   const shifts = draftShifts(games, state.them, { since: `${Number(s.date.slice(0, 4)) - (s.date.slice(5, 7) < '03' ? 1 : 0)}-01-01`, until: s.replay ? s.history[0].date : '9999' });
   return h('section.bans', { 'aria-label': 'Bans' },
-    h('div.head', null, h('h2', null, 'What a ban takes away')),
+    h('div.head', null, h('h2', null, 'What a ban takes away'),
+      h('button.link.study-link',{id:'open-study',onclick:showBanStudy},'Who picked the targets?')),
     board.length ? h('table.board', null,
-      h('thead', null, h('tr', null, h('th', null, 'Ban'), h('th', null, 'For'), h('th.num', { title: 'Chance they pick it this game' }, 'Chance'), h('th.num', { title: 'Record on this champion, last 12 months' }, 'Record'), h('th.num', { title: 'Expected win-rate points lost from comfort, minus what the ban costs us' }, 'Points'))),
+      h('thead', null, h('tr', null, h('th', null, 'Ban'), h('th', null, 'For'), h('th.num', { title: 'Chance they pick it this game' }, 'Chance'), h('th.num', { title: 'Record on this champion, last 12 months' }, 'Record'), h('th.num', { title: 'Modeled comfort lost by them minus our cost, not a measured effect on wins' }, 'Points'))),
       h('tbody', null, board.map((b) => h('tr', { onclick: () => showEvidence(s, b.player, b.role, b.champion) },
         h('td', null, h('button.link', null, b.champion)), h('td', null, shortName(b.player)), h('td.num', null, pct(b.chance)),
         h('td.num', null, `${b.record.wins}-${b.record.games - b.record.wins}`), h('td.num', null, b.cost.toFixed(2)))))) : h('p.note', null, s.bansDone ? 'All ban slots have passed.' : 'No opponent choices to rank.'),
@@ -355,6 +358,7 @@ function showMethod() {
     h('p', null, 'Role meta ranks champions by recent picks for that role. It also removes used champions. The model labeled “Forgets the series” keeps them in the running. Only ' + backtest.vsRole[5].series + ' series reached game 5.'),
     h('p', null, 'Why the older score is higher: the original model reached ' + rate(backtest.allBans.all.top5) + ' when given all bans, including four made after picks started. That test used a wider sample and cannot score the opening board.'),
     h('p', null, 'What a ban is worth: across 5,185 games, picks the player had used recently went with more wins after controlling for team rating and side (coefficient 0.277, standard error 0.088). Replays use the value from 2025 games alone, 0.348. It covers comfort and nothing else, which is why the numbers are fractions of a point.'),
+    h('button.link.study-link',{onclick:showBanStudy},'Who picked the targets?'),
     h('p.note',null,$('freshness').textContent),
     h('p', null, 'What it cannot see: scrims, solo queue, substitutions, a new patch in its first days, or a pick a team has been hiding.'));
   for (const row of $('method').querySelectorAll('tbody tr')) {
@@ -442,6 +446,7 @@ async function start() {
   if (!games.length) throw new Error('empty');
   $('freshness').textContent = games.length.toLocaleString('en-US')+' drafts · Last match '+day(games.at(-1).date)+(data.fetched ? ' · Source checked '+day(data.fetched) : '');
   backtest = bt;
+  showBanStudy = banStudy(h, $('ban-test'), () => fetchData('ban-check'), games.at(-1).date.slice(0,10));
   const counts = new Map();
   for (const g of games) if (g.date >= '2026-06-01') for (const t of [g.first.team, g.second.team]) counts.set(t, (counts.get(t) ?? 0) + 1);
   teams = [...counts].filter(([, n]) => n >= 10).map(([t]) => t).sort((a, b) => a.localeCompare(b));

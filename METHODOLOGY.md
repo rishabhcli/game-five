@@ -41,9 +41,37 @@ The Points column is the comfort an opponent is expected to lose if a champion i
 
 I also tried two measures of how used up a pool is. In games 2 to 5, having more recent champions still open was linked to winning (0.279, standard error 0.128), but the share of the pool already used was not, and neither held up in games 4 and 5 alone, where there are only 384 games. So the app shows what is left and makes no claim that running a pool dry wins a series.
 
-## Does the top suggestion get picked?
+## Who would have used the ban target?
 
-Across 5,636 team perspectives, teams banned the top suggestion 1,843 times. In the 3,793 remaining cases the opponent picked it 1,143 times (30.1%), with 1,137 going to the named role. The most contested legal champion went to the opponent in 351 of 1,026 open cases (34.2%). Teams banned that champion in the other 4,610 cases. The open groups differ. These observations cannot show that making a ban causes a win.
+Before the first ban I recorded two calls for each side: the board's top comfort target and the most contested legal champion worldwide. Contest counts include picks and bans, with a ten-day half-life. Both rules exclude previous picks in the series. Neither sees the current draft. Only after recording the calls did I look at all ten ban slots and both final lineups.
+
+Across 2,818 games there are 5,636 team perspectives. The board's target stayed open 3,793 times and the opponent picked it 1,143 times (1,137 in the named role). The most contested champion stayed open 1,026 times and went to the opponent 351 times. Those denominators differ, so comparing the two percentages would be misleading.
+
+### Same opening, two different choices
+
+Both targets survived bans in 657 perspectives. The rules agreed 39 times, including seven of those 657. For the 650 remaining perspectives across 343 series, the opponent picked only the board target 137 times, only the most contested target 167 times, both 54 times and neither 292 times.
+
+| Who picked the target? | Game Five | Most contested |
+|---|---:|---:|
+| Opponent | 191 (29.4%) | 221 (34.0%) |
+| Our side | 101 (15.5%) | 230 (35.4%) |
+| Neither team | 358 (55.1%) | 199 (30.6%) |
+
+The opponent chose the most contested champion more often. Game Five trailed by 4.62 percentage points (95% interval: -9.52 to -0.15). Including agreements, the gap was -4.57 points across 657 perspectives (95% interval: -9.50 to 0.00).
+
+A ban removes a pick from both teams. As a second check, give one point if the opponent took the target, subtract one if our side took it and count zero if neither did. Game Five scored 90 and most contested scored -9 across the same 650 perspectives. The difference was 15.23 per 100 perspectives (95% interval: 8.23 to 21.66). This measure gives equal weight to denying their pick and keeping ours. A coach might value those differently.
+
+| Open disagreements | Views | Series | Opponent took board / contested | Our side took board / contested |
+|---|---:|---:|---:|---:|
+| Game 1 | 284 | 196 | 70 / 99 | 46 / 112 |
+| Game 2 | 210 | 148 | 70 / 69 | 29 / 64 |
+| Games 3 to 5 | 156 | 105 | 51 / 53 | 26 / 54 |
+
+The late sample is small. Its opponent pick gap was -1.28 points (95% interval: -11.69 to 8.81). Each interval uses 2,000 paired bootstrap draws of the contributing series. Both teams and every eligible game in a sampled series travel together. Each perspective has equal weight. A series can contribute to several depth rows.
+
+Real coaches picked the bans. Only 650 of 5,636 perspectives let us observe both different targets, and one team's first pick can take the option away from the other. These counts describe what happened when both were left open. They cannot establish what would have happened after a ban or whether either policy wins more games.
+
+Reproduce with `node scripts/ban-check.mjs`. The counts, exclusions and intervals are in `web/data/ban-check.json`.
 
 ## Limits
 

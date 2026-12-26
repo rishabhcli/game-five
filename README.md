@@ -31,6 +31,8 @@ Before the first ban, the model listed the eventual pick in its top five for 65.
 
 In the opening replay, Ambessa ranked first for Canna. Four of Karmine Corp's five picks made the top five. Kai'Sa ranked sixth for Caliste. The [method](METHODOLOGY.md) explains the comparison to the old test, which supplied all bans.
 
+A different test asks who would give up a pick. In 650 team perspectives, the board and the most contested champion differed and both stayed open. Opponents took the board target 191 times and the most contested champion 221 times. Our side took them 101 and 230 times respectively. Open "Who picked the targets?" for the paired counts by game. The test cannot tell us which ban would have won.
+
 ## Run it
 
 No packages to install and no build step. Node 22 and Python 3 are enough.
