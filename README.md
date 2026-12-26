@@ -20,7 +20,7 @@ For each opposing player the screen shows:
 - the share of that pool still open now, and the expected share going into each later game
 - the five champions they are most likely to pick, with percentages
 
-Click any champion to see the games behind the number. "Copy brief" puts a plain-text summary on the clipboard for the team chat. "Print sheet" gives one page for the draft room.
+Click a forecast or a ban recommendation to see the games behind the number. Match history starts with the past year and can expand to all prior games. "Copy brief" puts a plain-text summary on the clipboard for the team chat. "Print sheet" gives one page for the draft room.
 
 ## Does it work?
 
@@ -47,6 +47,8 @@ cd game-five
 npm run dev        # http://localhost:4173
 npm test
 ```
+
+For a single-file copy, install esbuild 0.28.1 separately and run `node scripts/offline.mjs "Game Five.html"` from the repository root. Open the new file directly. It embeds the match history, reports, code, fonts and licenses. It never needs a server. If your browser disables clipboard access for local files, Print sheet still works. A new export needs a new filename.
 
 The packed dataset is in `web/data/games.json`. To rebuild everything from the source:
 

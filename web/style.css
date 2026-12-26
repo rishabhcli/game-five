@@ -299,3 +299,5 @@ main > section.decision { grid-column: 1/-1; display: grid; grid-template-column
 #clear-plan { width:min(390px,calc(100vw - 24px)); }
 #clear-plan .buttons { display:flex; gap:10px; justify-content:flex-end; }
 #clear-confirm { background:#8a3118; border-color:#8a3118; color:#fff; }
+#evidence-range { font-size:16px; }
+#evidence-window p:first-child { font-weight:500; margin-bottom:0; }

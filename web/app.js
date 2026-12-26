@@ -1,4 +1,4 @@
-import { unpack, shortName, ROLES } from './engine/dataset.js';
+import { unpack, shortName, ROLES, dayNumber } from './engine/dataset.js';
 import { started, loadTab, saveTab } from './engine/tab-plan.js';
 import { seriesIndex } from './engine/series.js';
 import { PoolModel } from './engine/pool-model.js';
@@ -34,6 +34,7 @@ const REPLAY_FROM = '2026-01-01';
 const DEFAULT_SERIES = { us: 'Cloud9', them: 'Karmine Corp', date: '2026-10-15' };
 let games = [];
 let backtest = null;
+let reportLoading = false;
 let showBanStudy;
 let catalog;
 let tabSaved = true;
@@ -367,17 +368,33 @@ async function copyBrief() {
 
 // ---------- dialogs ----------
 function showEvidence(s, player, role, champion) {
-  const log = (s.m.log.get(`${player}|${role}`) ?? []).filter((g) => g.champion === champion).reverse();
-  const wins = log.filter((g) => g.won).length;
+  const log = (s.m.log.get(`${player}|${role}`) ?? []).filter(g => g.champion === champion).reverse();
+  const recent = log.filter(g=>dayNumber(g.date) >= dayNumber(s.date)-365);
   const d = $('evidence');
-  d.replaceChildren(h('form', { method: 'dialog' }, h('button.close', { 'aria-label': 'Close' }, 'Close')),
-    h('h2', { id: 'evidence-title' }, `${shortName(player)} on ${champion}`),
-    h('p', null, log.length ? `${log.length} games since January 2025 before this draft, ${wins} won.` : 'No games on record before this draft. The forecast comes from what the role is playing.'),
-    log.length ? h('table', null, h('thead', null, h('tr', null, h('th', null, 'Date'), h('th', null, 'Against'), h('th', null, 'Event'), h('th.num', null, 'Game'), h('th.num', null, 'Result'))),
-      h('tbody', null, log.slice(0, 40).map((g) => h('tr', null, h('td', null, day(g.date)), h('td', null, g.against.replace(/\s*\(.*\)$/, '')), h('td', null, g.event), h('td.num', null, g.n), h('td.num', null, g.won ? 'Won' : 'Lost'))))) : null);
-  d.showModal();
+  const content = h('div',{id:'evidence-window','aria-live':'polite'});
+  const period = h('select',{id:'evidence-range',onchange:()=>update()},
+    h('option',{value:'year'},'Past year'),h('option',{value:'all'},'All prior games'));
+  function update() {
+    const rows = period.value === 'year' ? recent : log;
+    const wins = rows.filter(g=>g.won).length;
+    const summary = rows.length ? `${rows.length} games, ${wins} wins and ${rows.length-wins} losses.` :
+      log.length ? `No games in the past year. Choose All prior games for ${log.length} older appearances.` : 'No earlier games on record in this role. The forecast uses role history.';
+    content.replaceChildren(h('p',null,summary),h('p.note',null,'Through the start of this draft on '+day(s.date)+'. '+
+      (period.value==='all' ? 'Records begin in January 2025. ' : '') + (rows.length>40?'Showing the 40 most recent games.':'')),
+      ...(!rows.length ? [] : [h('table',null,h('thead',null,h('tr',null,h('th',null,'Date'),h('th',null,'Against'),h('th',null,'Event'),h('th.num',null,'Game'),h('th.num',null,'Result'))),
+        h('tbody',null,rows.slice(0,40).map(g=>h('tr',null,h('td',null,day(g.date)),h('td',null,shortName(g.against)),h('td',null,g.event),h('td.num',null,g.n),h('td.num',null,g.won?'Won':'Lost'))))) ]));
+  }
+  d.replaceChildren(h('form',{method:'dialog'},h('button.close',{'aria-label':'Close'},'Close')),
+    h('h2',{id:'evidence-title'},`${shortName(player)} on ${champion}`),
+    h('label',{for:'evidence-range'},'Match history ',period),content);
+  update(); d.showModal(); d.scrollTop=0;
 }
 function showMethod() {
+  if (reportLoading) {
+    $('method').replaceChildren(h('form',{method:'dialog'},h('button.close',null,'Close')),
+      h('h2',{id:'method-title'},'Opening test'),h('p',{role:'status'},'Loading the 2026 results…'));
+    $('method').showModal(); return;
+  }
   if (!backtest) {
     $('method').replaceChildren(h('form',{method:'dialog'},h('button.close',null,'Close')),
       h('h2',{id:'method-title'},'Opening test unavailable'),
@@ -499,10 +516,13 @@ function render({ keepFocus } = {}) {
   if (keepFocus) ($(keepFocus)?.disabled ? $('step-back') : $(keepFocus))?.focus();
   $('status').textContent = statusLine(s);
   const q = state.mode === 'replay' ? { us: state.us, series: state.seriesId, game: s.n, step: state.step } : { plan: 1, us: state.us, them: state.them, bo: state.bestOf };
-  history.replaceState(null, '', `#${new URLSearchParams(q)}`);
+  // Some browsers disallow history changes for a local file. The board still works there.
+  try { history.replaceState(null, '', '#'+new URLSearchParams(q)); }
+  catch (e) { if (location.protocol !== 'file:') throw e; }
 }
 
 async function fetchData(name) {
+  if (globalThis.GAME_FIVE_EMBEDDED) return globalThis.GAME_FIVE_EMBEDDED[name];
   const response = await fetch('data/'+name+'.json?schema=2',{ cache:'no-cache', signal:AbortSignal.timeout(12000) });
   if (!response.ok) throw new Error('Missing data');
   return response.json();
@@ -515,11 +535,15 @@ async function loadReport() {
   return null;
 }
 async function start() {
-  const [data, bt] = await Promise.all([fetchData('games'), loadReport()]);
+  reportLoading=true;
+  loadReport().then(report=>{
+    backtest=report; reportLoading=false;
+    if ($('method').open) { $('method').close(); showMethod(); }
+  });
+  const data=await fetchData('games');
   games = unpack(data);
   if (!games.length) throw new Error('empty');
   $('freshness').textContent = games.length.toLocaleString('en-US')+' drafts · Last match '+day(games.at(-1).date)+(data.fetched ? ' · Source checked '+day(data.fetched) : '');
-  backtest = bt;
   showBanStudy = banStudy(h, $('ban-test'), () => fetchData('ban-check'), games.at(-1).date.slice(0,10));
   catalog = seriesIndex(games, REPLAY_FROM);
   const q = new URLSearchParams(location.hash.slice(1));

@@ -27,6 +27,7 @@ try {
     await fits();
     assert.ok((await page.locator('#reveal').boundingBox()).y < 540);
     await page.locator('.method-link').click();
+    await page.getByText('Before the first ban',{exact:true}).waitFor({timeout:8000});
     assert.match(await page.locator('#method').innerText(), /Before the first ban/);
     await fits(); await page.keyboard.press('Escape');
     if (width === 1440) {
@@ -67,6 +68,11 @@ try {
     assert.equal(await page.locator('#ban-result').count(),0);
     await page.locator('.trade .link').click();
     assert.match(await page.locator('#evidence').innerText(), /Canna on Ambessa/);
+    assert.match(await page.locator('#evidence-window').innerText(),/10 games, 6 wins and 4 losses/);
+    assert.equal(await page.locator('#evidence tbody tr').count(),10);
+    await page.locator('#evidence-range').selectOption('all');
+    assert.match(await page.locator('#evidence-window').innerText(),/26 games, 17 wins and 9 losses/);
+    assert.equal(await page.locator('#evidence tbody tr').count(),26);
     await fits(); await page.keyboard.press('Escape');
     if (width<=820) {
       await page.locator('.jump').getByText('Bans').click();
@@ -184,7 +190,7 @@ try {
   await page.route('**/data/backtest.json*', route => route.fulfill({status:503,body:'offline'}));
   await page.goto(url.href); await page.reload();
   await page.locator('#compare').waitFor({timeout:8000});
-  await page.locator('.method-link').click(); assert.match(await page.locator('#method').innerText(),/unavailable/);
+  await page.locator('.method-link').click(); await page.getByText('Retry results').waitFor({timeout:7000}); assert.match(await page.locator('#method').innerText(),/unavailable/);
   await page.unroute('**/data/backtest.json*'); await page.getByText('Retry results').click();
   await page.getByText('Before the first ban',{exact:true}).waitFor({timeout:8000});
   await page.route('**/data/games.json*',route=>route.fulfill({json:{dict:[],games:[]}}));
@@ -202,6 +208,16 @@ try {
   await page.locator('#tab-replay').click();
   assert.equal(await page.locator('#setting-Our-team').inputValue(),'BRION');
   console.log('Historical-only team replay, reload and return OK');
+  let releaseReport;
+  const slow = new Promise(resolve=>{releaseReport=resolve});
+  await page.route('**/data/backtest.json*',async route=>{await slow; await route.continue()});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('#compare').waitFor({timeout:6500});
+  await page.locator('.method-link').click();
+  assert.match(await page.locator('#method').innerText(),/Loading the 2026 results/);
+  releaseReport(); await page.getByText('Before the first ban',{exact:true}).waitFor({timeout:8000});
+  await page.keyboard.press('Escape');await page.unroute('**/data/backtest.json*');
+  console.log('Late report does not delay the draft OK');
   await page.addInitScript(()=>Object.defineProperty(window,'sessionStorage',{get:()=>{throw Error('Storage blocked');}}));
   const blocked = new URL(origin); blocked.hash='plan=1&us=Cloud9';
   await page.goto(blocked.href); await reloadAt('#entry');
