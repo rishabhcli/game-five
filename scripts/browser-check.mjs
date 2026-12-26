@@ -114,6 +114,17 @@ try {
   assert.match(await page.locator('#entry-note').innerText(),/already/);
   await page.locator('#tab-replay').click(); assert.match(page.url(),/game=5&step=0/);
   await page.locator('#tab-plan').click(); assert.match(await page.locator('.open').innerText(),/Ahri/);
+  const reloadAt = async selector=>{await page.reload();await page.locator(selector).waitFor({timeout:10000});};
+  assert.doesNotMatch(page.url(),/Ahri/);
+  await page.locator('#compare-open').click(); await page.locator('#pin-pair').click();
+  await reloadAt('#entry');
+  assert.match(await sheet(),/Compare bans/);
+  assert.match(await page.locator('.open').innerText(),/Ahri/);
+  await page.locator('#reset-plan').click(); await focusIs('keep-plan');
+  await page.keyboard.press('Escape'); await focusIs('reset-plan');
+  assert.match(await page.locator('.open').innerText(),/Ahri/);
+  await page.locator('#tab-replay').click(); await reloadAt('#compare');
+  await page.locator('#tab-plan').click(); assert.match(await page.locator('.open').innerText(),/Ahri/);
   let firstPick;
   for (let i=1; i<20; i++) {
     if (await page.getByText('No ban',{exact:true}).count()) await page.getByText('No ban',{exact:true}).click();
@@ -123,9 +134,18 @@ try {
     }
     if (i < 19) assert.equal(await page.locator('#win-us').count(),0);
   }
-  await page.locator('#win-us').click(); await enter(firstPick);
+  await reloadAt('#win-us');
+  await page.locator('#win-us').click(); await reloadAt('#entry');
+  assert.match(await page.locator('#decision').innerText(),/10 champions gone/i);
+  await enter(firstPick);
   assert.match(await page.locator('#entry-note').innerText(),/used in game 1/);
-  console.log('20 actions, illegal repeats, mode restoration OK');
+  await page.locator('#reset-plan').click(); await page.locator('#clear-confirm').click();
+  assert.equal(await page.locator('#game-1').isEnabled(),false);
+  await page.locator('#first-pick').uncheck();
+  await reloadAt('#entry'); assert.equal(await page.locator('#first-pick').isChecked(),false);
+  await page.locator('#first-pick').check();
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('game-five:active-plan:v1')),null);
+  console.log('20 actions, illegal repeats, reload, pinned pair, cancel and reset OK');
   const url = new URL(origin); url.hash='game=oops&step=-3';
   await page.route('**/data/backtest.json*', route => route.fulfill({status:503,body:'offline'}));
   await page.goto(url.href); await page.reload();
@@ -148,5 +168,11 @@ try {
   await page.locator('#tab-replay').click();
   assert.equal(await page.locator('#setting-Our-team').inputValue(),'BRION');
   console.log('Historical-only team replay, reload and return OK');
+  await page.addInitScript(()=>Object.defineProperty(window,'sessionStorage',{get:()=>{throw Error('Storage blocked');}}));
+  const blocked = new URL(origin); blocked.hash='plan=1&us=Cloud9';
+  await page.goto(blocked.href); await reloadAt('#entry');
+  await enter('Ahri'); assert.match(await page.locator('#tab-status').innerText(),/Storage unavailable/);
+  assert.match(await page.locator('.open').innerText(),/Ahri/);
+  console.log('Tab storage disabled: nonblocking warning OK');
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); }

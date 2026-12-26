@@ -1,4 +1,5 @@
 import { unpack, shortName, ROLES } from './engine/dataset.js';
+import { started, loadTab, saveTab } from './engine/tab-plan.js';
 import { seriesIndex } from './engine/series.js';
 import { PoolModel } from './engine/pool-model.js';
 import { WEIGHTS } from './engine/opening.js';
@@ -35,6 +36,8 @@ let games = [];
 let backtest = null;
 let showBanStudy;
 let catalog;
+let tabSaved = true;
+let restorePending = false;
 const savedModes = new Map();
 const state = { mode: 'replay', us: 'Cloud9', them: 'Karmine Corp', seriesId: null, game: 0, step: 0, view: 'them', bestOf: 5, plan: [], entry: null };
 let model = null;
@@ -105,6 +108,7 @@ function seriesLog(s) {
   const later = Array.from({ length: count - state.game - 1 }, (_, i) => state.game + 1 + i);
   return h('section.log', { 'aria-label': 'Series so far' },
     h('div.head', null, h('h2', null, 'Series'), h('span.note', null, `${s.used.size} champions gone`)),
+    !s.replay ? h('p.note',{id:'tab-status'},planNote()) : null,
     h('ol', null, [state.game, ...played, ...later].map((i) => {
       const g = s.board[i];
       const open = i === state.game;
@@ -252,6 +256,7 @@ function compareBans(s,primary) {
     firstPick:picksOf(s.current).length ? null : shortName(s.current.usFirst ? state.us : state.them),
     onPin:pair=>{
       state.pair=pair;
+      if (!s.replay) rememberPlan();
       const button=$('compare-open');
       button.textContent=pair ? 'Edit brief comparison' : 'Compare bans';
       button.focus({preventScroll:true});
@@ -290,6 +295,7 @@ function decision(s) {
   const dist = s.m.distribution(player,role,ctx);
   const alt = alternative(dist,champion);
   const choice = h('select', {id:'compare', 'aria-label':'Compare a ban', onchange:e=>{state.compare=e.target.value;
+    if (!s.replay) rememberPlan();
     const next = decision(s); next.tabIndex = -1;
     $('decision').replaceWith(next); $('compare').focus({preventScroll:true});
     $('status').textContent = next.querySelector('.response').innerText;}},
@@ -401,7 +407,7 @@ function setup() {
     box.replaceChildren(select('Our team', state.us, teamOptions, (v) => { if (state.them === v) state.them=state.us; state.us = v; resetPlan(); render(); }),
       select('Opponent', state.them, teamOptions.filter(([t])=>t!==state.us), (v) => { state.them = v; resetPlan(); render(); }),
       select('Best of', String(state.bestOf), [['3', '3'], ['5', '5']], (v) => { state.bestOf = Number(v); render(); }),
-      h('button.plain', { onclick: () => { resetPlan(); render({keepFocus:'entry'}); } }, 'Start over'));
+      h('button.plain', {id:'reset-plan',onclick:confirmReset}, 'Start over'));
     if (state.plan.length>1 || nextSlot(state.plan[0])?.index !== 0) {
       for (const control of box.querySelectorAll('select')) control.disabled=true;
       box.append(h('span.note',null,'Start over to change teams or format.'));
@@ -409,7 +415,26 @@ function setup() {
   }
 }
 function pickSeries(s) { if (!s) return; state.compare = null; state.seriesId = s.id; state.them = s.them; state.game = Math.min(state.game, catalog.records.get(s.id).length - 1); state.step = 0; }
-function resetPlan() { state.compare = null; state.plan = [emptyGame(true)]; state.game = 0; }
+function resetPlan() { state.compare = null; state.pair = null; state.plan = [emptyGame(true)]; state.game = 0; }
+
+function confirmReset() {
+  const reset=()=>{resetPlan(); render({keepFocus:'entry'});};
+  if (!started(state) && !state.pair) return reset();
+  const d=$('clear-plan');
+  d.replaceChildren(h('h2',{id:'clear-title'},'Clear this plan?'),
+    h('p',null,'This clears all '+state.plan.length+' '+(state.plan.length===1?'game':'games')+' in this tab for '+shortName(state.us)+' vs '+shortName(state.them)+'.'),
+    h('div.buttons',null,h('button',{id:'keep-plan',onclick:()=>d.close()},'Keep plan'),
+      h('button',{id:'clear-confirm',onclick:()=>{d.close();reset();}},'Clear plan')));
+  d.showModal(); $('keep-plan').focus();
+}
+function planNote() {
+  return !tabSaved ? 'Storage unavailable. Refreshing will clear this plan.' :
+    started(state) || state.pair ? 'Saved in this tab. The link omits your draft.' : 'Draft actions stay in this tab.';
+}
+function rememberPlan() {
+  tabSaved=saveTab(state);
+  if ($('tab-status')) $('tab-status').textContent=planNote();
+}
 
 function jumpBar() {
   return h('nav.jump', { 'aria-label':'Draft sections' },
@@ -441,8 +466,14 @@ function render({ keepFocus } = {}) {
   const s = situation();
   // Keep comparisons through pool-tab changes, never across a new board position.
   const position = JSON.stringify([state.mode,state.us,state.them,state.seriesId,state.game,state.step,s.current]);
-  if (state.position !== position) { state.pair=null; state.position=position; }
+  if (state.position !== position && !restorePending) state.pair=null;
+  state.position=position;
   s.boardRows = rankBans(s);
+  if (restorePending) {
+    if (state.pair && !state.pair.every(c=>s.analysis?.inspect(c))) state.pair=null;
+    restorePending=false;
+  }
+  if (!s.replay) rememberPlan();
   $('app').replaceChildren(decision(s), jumpBar(), seriesLog(s), pools(s), bans(s));
   for (const el of $('app').querySelectorAll('section')) { el.id = el.className; el.tabIndex = -1; }
   for (const tab of document.querySelectorAll('[role=tab]')) tab.tabIndex = tab.getAttribute('aria-selected')==='true' ? 0 : -1;
@@ -488,11 +519,20 @@ async function start() {
     state.them = keep !== state.us && teams.includes(keep) ? keep : teams.find(t=>t!==state.us);
     state.bestOf = q.get('bo') === '3' ? 3 : 5; resetPlan();
   } else state.step = bounded(q.get('step'),0,0,SEQUENCE.length);
+  const recovery = loadTab(catalog.plan,new Set(games.flatMap(g=>[...g.first.comp,...g.second.comp])));
+  if (recovery) {
+    if (state.mode==='plan' && recovery.us===state.us && recovery.them===state.them && recovery.bestOf===state.bestOf) {
+      Object.assign(state,recovery); restorePending=true;
+    } else if (state.mode==='replay') savedModes.set('plan',recovery);
+  }
   for (const b of document.querySelectorAll('.bar .tabs button')) b.addEventListener('click', () => {
     if (b.dataset.mode === state.mode) return;
     savedModes.set(state.mode, { ...state });
     const saved = savedModes.get(b.dataset.mode);
-    if (saved) Object.assign(state,saved);
+    if (saved) {
+      Object.assign(state,saved);
+      restorePending=state.mode==='plan' && !saved.position;
+    }
     else {
       state.mode = b.dataset.mode; state.step=0; state.view='them';
       if (state.mode==='plan') {

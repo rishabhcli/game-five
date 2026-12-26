@@ -295,3 +295,7 @@ main > section.decision { grid-column: 1/-1; display: grid; grid-template-column
   .pair-labels { grid-template-columns:1fr 1fr; }
   .pair-labels > :first-child { position:absolute; }
 }
+#tab-status { margin:0 0 8px; }
+#clear-plan { width:min(390px,calc(100vw - 24px)); }
+#clear-plan .buttons { display:flex; gap:10px; justify-content:flex-end; }
+#clear-confirm { background:#8a3118; border-color:#8a3118; color:#fff; }
