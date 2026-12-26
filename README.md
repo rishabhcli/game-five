@@ -12,7 +12,9 @@ Rehearse from here. In the opening example, advance one step. Karmine Corp bans 
 
 Plan a series. Choose from 59 teams with at least ten games since June 2026, type bans and picks as they happen, and mark who won. Champions used earlier in the series are refused, with the game that used them. The pools, forecasts and ban list update after every entry. Refreshing the same tab restores the plan, including passed bans and completed games. The URL contains only the matchup and format. Start over clears the draft after confirmation. If tab storage is blocked, the planner still works and warns that a refresh would erase it.
 
-Compare bans. The first choice is the board's leading comfort target. The second is usually the most contested champion still open. Change either to compare other champions. For example, an Ambessa ban puts K'Sante first for both top laners, but Karmine Corp has first pick. Add a pair to the brief for this step. Reveal picks shows what happened to the two original calls.
+Try an earlier ban. Cloud9 banned Seraphine in each of the first four games. Select her under "Our earlier bans" or open Busio's forecast and choose "Test banning Seraphine." His pick chance is 22%. Each team rounds to 23% across open roles. This ban costs Cloud9 0.17 comfort points and Karmine Corp 0.16, leaving a net of -0.01. The eighth suggestion, Zeri, scores 0.05. These are model estimates. The tool cannot tell whether repeating the ban would have won the game.
+
+Compare bans. The first option follows the selected champion unless a saved pair is open. The second is usually the most contested champion still open. Change either to compare other champions. For example, an Ambessa ban puts K'Sante first for both top laners, but Karmine Corp has first pick. Add a pair to the brief for this step. Reveal picks shows what happened to the two original calls.
 
 For each opposing player the screen shows:
 
@@ -20,7 +22,9 @@ For each opposing player the screen shows:
 - the share of that pool still open now, and the expected share going into each later game
 - the five champions they are most likely to pick, with percentages
 
-Click a forecast or a ban recommendation to see the games behind the number. Match history starts with the past year and can expand to all prior games. "Copy brief" puts a plain-text summary on the clipboard for the team chat. "Print sheet" gives one page for the draft room.
+Click a forecast or a ban recommendation to see the games behind the number. The past-year record for Canna on Ambessa links to the same ten appearances, six wins and four losses. All prior games shows 26. Switching the history window leaves the forecast alone: 20% for Canna and 21% for the team. "Copy brief" puts a plain-text summary on the clipboard for the team chat. "Print sheet" gives one page for the draft room.
+
+Run `node scripts/review-check.mjs` for a read-only check of both sides of every replay opening. It reconstructs the legal pool from prior matches, reconciles each shortlist record with the games behind it and checks that the published paired comparison still matches.
 
 ## Does it work?
 

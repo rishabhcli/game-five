@@ -150,7 +150,7 @@ function replayControls(s) {
   return h('div.controls', null,
     h('input', { type: 'range', min: 0, max: SEQUENCE.length, value: state.step, id: 'step', 'aria-label': 'Draft step', 'aria-valuetext': stepLabel(state.step), oninput:e=>e.target.setAttribute('aria-valuetext',stepLabel(+e.target.value)), onchange: (e) => { state.step = Number(e.target.value); render({ keepFocus: 'step' }); } }),
     h('div.buttons', null,
-      h('button', { id: 'step-back', onclick: () => go(state.step - 1, 'step-back'), disabled: state.step === 0, 'aria-label': 'Previous draft step' }, 'Back'),
+      h('button', { id: 'step-back', onclick: () => go(state.step - 1, 'step-back'), disabled: state.step === 0, 'aria-label': 'Back one draft step' }, 'Back'),
       h('button', { id: 'next-step', onclick: () => (state.step >= SEQUENCE.length && !last ? (state.game++, state.step = 0, state.compare=null, render({ keepFocus: 'next-step' })) : go(state.step + 1, 'next-step')), disabled: last && state.step >= SEQUENCE.length },
         state.step >= SEQUENCE.length && !last ? `Go to game ${state.game + 2}` : 'Next step'),
       h('button', { id: 'step-end', onclick: () => go(SEQUENCE.length, 'next-step'), disabled: state.step >= SEQUENCE.length }, 'Show result')),
@@ -214,8 +214,9 @@ function poolStrip(s, player, role) {
     const game = s.used.get(c) ?? (inGame.has(c) ? s.n : null);
     const banned = s.bans.includes(c);
     const status = game ? `gone, game ${game}` : banned ? 'banned this game' : 'open';
-    return h(`button.cell${game ? '.gone' : banned ? '.banned' : ''}`, { style: { '--w': share.toFixed(3) }, onclick: () => showEvidence(s, player, role, c, state.view), title: `${c}: ${pct(share)} of recent games, ${status}`, 'aria-label': `${c}, ${pct(share)} of recent games, ${status}` },
-      h('span.name', null, c), h('span.tag', null, game ? `G${game}` : banned ? 'ban' : pct(share)));
+    return h(`button.cell${game ? '.gone' : banned ? '.banned' : ''}`, { style: { '--w': share.toFixed(3) }, onclick: () => showEvidence(s, player, role, c, state.view), title: `${c}: ${pct(share)} of recent games, ${status}` },
+      h('span.name', null, c), h('span.tag', null, game ? `G${game}` : banned ? 'ban' : pct(share)),
+      h('span.sr', null, game || banned ? `, ${status}, ${pct(share)} of recent games` : ', of recent games, open'));
   }), rest > 0.02 ? h('span.cell.rest', { style: { '--w': rest.toFixed(3) } }, h('span.name', null, 'other'), h('span.tag', null, pct(rest))) : null);
 }
 

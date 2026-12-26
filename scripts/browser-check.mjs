@@ -26,6 +26,7 @@ try {
     };
     await fits();
     assert.ok((await page.locator('#reveal').boundingBox()).y < 540);
+    assert.equal(await page.getByRole('button',{name:'Back one draft step'}).innerText(),'Back');
     await page.locator('.method-link').click();
     await page.getByText('Before the first ban',{exact:true}).waitFor({timeout:8000});
     assert.match(await page.locator('#method').innerText(), /Before the first ban/);
