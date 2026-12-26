@@ -187,3 +187,16 @@ test('inspection reuses the same scores, omits locked roles, and never adds a ch
   const {target,own,...rest}=inspect(board[0].champion);
   assert.deepEqual(rest,board[0]); assert.deepEqual(board,initial);
 });
+
+test('legal bans stay inspectable even when both matching roles are locked', async () => {
+  const {evaluateBans,openChampions}=await import('../web/engine/planner.js');
+  const model=trainedModel();
+  const ctx={date:'2025-01-03',league:'League',n:1,excluded:new Set(['Gwen'])};
+  const analysis=evaluateBans(model,BLUE_PLAYERS,RED_PLAYERS,ctx,{lockedThem:['Camille'],lockedUs:['Gnar']});
+  assert.deepEqual(analysis.options(),openChampions(model,ctx.excluded));
+  assert.equal(analysis.inspect('Gwen'),null);
+  const unused=analysis.inspect('Aatrox');
+  assert.equal(unused.target,null); assert.equal(unused.own,null);
+  assert.equal(unused.chance,0); assert.equal(unused.ourChance,0); assert.equal(unused.cost,0);
+  assert.equal(analysis.inspect('unknown'),null);
+});

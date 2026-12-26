@@ -25,6 +25,11 @@ export function lineupForecast(model, roster, context) {
   return roster.map((player, role) => ({ player, role, dist: model.distribution(player, role, context) }));
 }
 
+/** Same known pool for entering the draft and inspecting a hypothetical ban. */
+export function openChampions(model, excluded = new Set()) {
+  return [...new Set(model.champions.flatMap(role=>[...role]))].filter(c=>!excluded.has(c)).sort();
+}
+
 /**
  * Ranks bans by what they take from the opponent, minus what they take from us, since a banned champion is gone for both.
  * `cost` is in points of win rate and only covers comfort. It says nothing about how strong the champion is this patch.
@@ -60,13 +65,14 @@ export function evaluateBans(model, theirs, ours, context, { limit = 12, lockedT
   const inspect = champion => {
     if (!champion || context.excluded?.has(champion)) return null;
     const target = holder(them,champion), own = holder(us,champion);
-    if (!target && !own) return null;
+    // A legal ban can affect neither side once the relevant roles are locked.
+    if (!target && !own && !model.champions.some(role=>role.has(champion))) return null;
     return { ...score(champion,target), target, own };
   };
   const rows = [...names].map(champion => score(champion,holder(them,champion)));
   const board = rows.sort((a,b) => b.cost - a.cost || b.chance - a.chance).slice(0,limit);
-  const options = () => [...new Set([...them,...us].flatMap(l=>l.dist.map(d=>d.champion)))].sort();
-  return { board, inspect, options };
+  const options = () => openChampions(model,context.excluded);
+  return { board, inspect, options, candidates:names };
 }
 
 export function banBoard(...args) {

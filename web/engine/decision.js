@@ -46,3 +46,36 @@ export function sharedFallback({target,own,champion}) {
   const a = alternative(target.dist,champion), b = alternative(own.dist,champion);
   return a && a.champion === b?.champion ? a.champion : null;
 }
+
+/** Only our completed games count. Passes and the visible draft are not earlier bans. */
+export function previousBans(board, index) {
+  const counts = new Map();
+  for (const game of board.slice(0,index)) {
+    for (const c of new Set(game.us.bans.filter(Boolean))) counts.set(c,(counts.get(c) ?? 0)+1);
+  }
+  return counts;
+}
+
+/** Keep ranked suggestions first, then our earlier bans and all other legal choices. */
+export function banGroups(analysis, counts) {
+  const available = new Set(analysis.options());
+  const ranked = analysis.board.map(b=>b.champion).filter(c=>available.delete(c));
+  const earlier = [...counts.keys()].filter(c=>available.delete(c))
+    .sort((a,b)=>counts.get(b)-counts.get(a) || a.localeCompare(b));
+  return [['Shortlist',ranked],['Our earlier bans',earlier],['Other open champions',[...available]]]
+    .filter(([,list])=>list.length);
+}
+
+export const points = value => Math.abs(value)<.005 ? '0.00' : value.toFixed(2);
+
+/** A rank is meaningful only inside the candidate pool, not across every legal ban. */
+export function outsideReason(analysis, pick) {
+  if (analysis.board.some(b=>b.champion===pick.champion)) return '';
+  if (!pick.target) return 'No open opponent role has a forecast for this pick.';
+  if (!analysis.candidates.has(pick.champion)) return 'Outside the top ten picks for each open opponent role.';
+  const floor = analysis.board.at(-1);
+  if (!floor) return 'No ranked bans.';
+  if (pick.cost === floor.cost) return `Tied on comfort with ${floor.champion}. Team pick chance breaks ties first.`;
+  const detail = points(pick.cost) === points(floor.cost) ? ' before rounding' : '';
+  return `Below the top ${analysis.board.length}: ${points(pick.cost)} net vs ${points(floor.cost)} for ${floor.champion}${detail}.`;
+}

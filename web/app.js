@@ -3,8 +3,8 @@ import { started, loadTab, saveTab } from './engine/tab-plan.js';
 import { seriesIndex } from './engine/series.js';
 import { PoolModel } from './engine/pool-model.js';
 import { WEIGHTS } from './engine/opening.js';
-import { COMFORT, banBoard, evaluateBans, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
-import { alternative, grade, mostContested, outcome } from './engine/decision.js';
+import { COMFORT, banBoard, evaluateBans, openChampions, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
+import { alternative, grade, mostContested, outcome, previousBans, banGroups, outsideReason } from './engine/decision.js';
 import { showComparison, comparisonBrief } from './compare.js';
 import { draftBrief } from './engine/brief.js';
 import { banStudy } from './ban-study.js';
@@ -164,7 +164,7 @@ function entryControls(s) {
     state.game === state.plan.length-1 ? h('button',{onclick:()=>{s.current.winner=null;render();}},'Edit result') :
       h('button',{onclick:()=>{state.game=state.plan.length-1; render({keepFocus:'entry'});}},'Return to latest game'));
   const slot = nextSlot(s.current);
-  const legal = [...new Set(s.m.champions.flatMap((c) => [...c]))].filter((c) => !s.excluded.has(c)).sort();
+  const legal = openChampions(s.m,s.excluded);
   const put = (value) => { s.current[slot.side][slot.kind][slot.slot] = value; render({ keepFocus: nextSlot(s.current) ? 'entry' : s.drill ? 'undo-line' : 'win-us' }); };
   const submit = (e) => {
     e.preventDefault();
@@ -290,6 +290,16 @@ function revealedCalls(s,ctx) {
     'Comfort: '+result(first)+'. Most contested: '+result(contested)+'.');
 }
 
+function tryBan(s, champion) {
+  if (!s.analysis?.inspect(champion)) return;
+  state.compare = champion;
+  if (!s.replay) rememberPlan();
+  const next = decision(s); next.tabIndex = -1;
+  $('decision').replaceWith(next);
+  $('compare').focus();
+  $('status').textContent = next.querySelector('.response').innerText;
+}
+
 function decision(s) {
   const head = h('div.matchup', null,
     h('p.kicker', null, `${s.drill ? 'Rehearsal' : 'Fearless'}  /  Game ${s.n}  /  ${s.used.size} champions gone`),
@@ -304,26 +314,27 @@ function decision(s) {
       h('p.ranks',null,rows.map(r => h(`span${r.hit ? '' : '.miss'}`, null, r.champion,' ',h('b',null,r.rank ? `#${r.rank}` : 'unseen')))),revealedCalls(s,ctx)),
       h('button.accent',{id:'rewind',onclick:()=>{state.step=0;render({keepFocus:'reveal'});}},'Replay draft'));
   }
-  const target = s.boardRows.find(b => b.champion === state.compare) ?? s.boardRows[0];
+  const target = s.analysis?.inspect(state.compare) ?? s.analysis?.inspect(s.boardRows[0]?.champion);
   const reveal = s.drill ? h('button.accent',{id:'exit-rehearsal',onclick:leaveRehearsal},'Back to replay') : s.replay ? h('button.accent',{id:'reveal', onclick:()=>{state.step=SEQUENCE.length;render({keepFocus:'rewind'});}},'Reveal picks') : null;
   if (!target) return panel(h('div.call',null,h('h2',null,s.bansDone ? 'Ban phase complete' : 'No ranked bans yet'),h('p',null,statusLine(s))), reveal);
   const {champion,player,role,record} = target;
-  const dist = s.m.distribution(player,role,ctx);
-  const alt = alternative(dist,champion);
-  const choice = h('select', {id:'compare', 'aria-label':'Compare a ban', onchange:e=>{state.compare=e.target.value;
-    if (!s.replay) rememberPlan();
-    const next = decision(s); next.tabIndex = -1;
-    $('decision').replaceWith(next); $('compare').focus({preventScroll:true});
-    $('status').textContent = next.querySelector('.response').innerText;}},
-    s.boardRows.map(b=>h('option',{value:b.champion,selected:b.champion===champion},b.champion)));
-  const sample = record.games ? `${record.wins}W ${record.games-record.wins}L in the past year` : 'No games in the past year';
+  const counts = previousBans(s.board,state.game);
+  const prior = counts.get(champion);
+  const why = outsideReason(s.analysis,target);
+  const groups = banGroups(s.analysis,counts);
+  const alt = target.target && alternative(target.target.dist,champion);
+  const choice = h('select', {id:'compare', 'aria-label':'Compare a ban', onchange:e=>tryBan(s,e.target.value)},
+    groups.map(([label,names])=>h('optgroup',{label},names.map(c=>h('option',{value:c,selected:c===champion},c)))));
+  const sample = record?.games ? `${record.wins}W ${record.games-record.wins}L in the past year` : 'No games in the past year';
   return panel(h('div.call',null,
     h('div.whatif',null,h('label',{for:'compare'},'What if we ban'),choice,h('span',null,'?'),
-      s.boardRows.length>1 ? h('button',{id:'compare-open',onclick:()=>compareBans(s,champion)},state.pair ? 'Edit brief comparison' : 'Compare bans') : null),
-    h('p.response',{'aria-live':'polite'},shortName(player), ' · ', ROLES[role], ' · ',
-      h('b',null,champion,' ',pct(dist.find(d=>d.champion===champion)?.p ?? 0)), ' now. ',
-      alt ? ['After a ban: ',h('b',null,alt.champion,' ',pct(alt.p)),'.'] : 'No alternative on record.'),
-    h('p.trade',null,h('button.link',{onclick:()=>showEvidence(s,player,role,champion)},sample),` · ${shortName(state.us)} also gives up a ${pct(target.ourChance)} pick chance.`)),
+      groups.flatMap(([,list])=>list).length>1 ? h('button',{id:'compare-open',onclick:()=>compareBans(s,champion)},state.pair ? 'Edit brief comparison' : 'Compare bans') : null),
+    h('p.response',{'aria-live':'polite'},target.target ? [shortName(player),' · ',ROLES[role],' · ',
+      h('b',null,champion,' ',pct(target.target.p)),' now. ',
+      alt ? h('span',null,'After a ban: ',h('b',null,alt.champion,' ',pct(alt.p)),'.') : 'No alternative on record.'] : 'No forecast in an open opponent role.'),
+    h('p.trade',null,player ? h('button.link',{onclick:()=>showEvidence(s,player,role,champion)},sample) : null,
+      `${player ? ' · ' : ''}${shortName(state.them)} ${pct(target.chance)} vs ${shortName(state.us)} ${pct(target.ourChance)} team pick chance.`),
+    prior || why ? h('p.trade.ban-context',null,prior ? `${shortName(state.us)} banned ${champion} in ${prior} of ${state.game} earlier games. ` : '',why) : null),
     h('div.actions',null,reveal,h('button.method-link',{onclick:showMethod},'Opening accuracy')));
 }
 
@@ -386,6 +397,7 @@ function showEvidence(s, player, role, champion) {
   }
   d.replaceChildren(h('form',{method:'dialog'},h('button.close',{'aria-label':'Close'},'Close')),
     h('h2',{id:'evidence-title'},`${shortName(player)} on ${champion}`),
+    s.analysis?.inspect(champion) ? h('button',{id:'test-ban',onclick:()=>{ d.close(); tryBan(s,champion); }},'Test a '+champion+' ban') : null,
     h('label',{for:'evidence-range'},'Match history ',period),content);
   update(); d.showModal(); d.scrollTop=0;
 }

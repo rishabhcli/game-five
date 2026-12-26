@@ -301,3 +301,6 @@ main > section.decision { grid-column: 1/-1; display: grid; grid-template-column
 #clear-confirm { background:#8a3118; border-color:#8a3118; color:#fff; }
 #evidence-range { font-size:16px; }
 #evidence-window p:first-child { font-weight:500; margin-bottom:0; }
+.whatif select { max-width:min(100%, 15ch); text-overflow:ellipsis; }
+.ban-context { color:#d3f99d; }
+#test-ban { display:block; margin:8px 0 12px; }

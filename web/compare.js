@@ -1,8 +1,7 @@
 import { shortName, ROLES } from './engine/dataset.js';
-import { alternative, comparisonPair, sharedFallback } from './engine/decision.js';
+import { alternative, comparisonPair, sharedFallback, points } from './engine/decision.js';
 
 const pct = x => x > 0 && x < .005 ? '<1%' : `${Math.round(x*100)}%`;
-const points = x => Math.abs(x) < .005 ? '0.00' : x.toFixed(2);
 const next = (line,champion) => {
   if (!line) return 'No open role';
   const pick = alternative(line.dist,champion);
@@ -39,7 +38,8 @@ export function showComparison(h,dialog,{analysis,primary,contested,theirs,ours,
     const row = (label,render,cls='')=>h('div.pair-row'+cls,{role:'row'},h('div',{role:'rowheader'},label),
       values.map(b=>h('div',{role:'cell'},render(b))));
     const player = line => line ? `${shortName(line.player)} · ${ROLES[line.role]}` : 'No open role';
-    const team = (name,key,chance) => [row(name, b=>pct(b[chance]),'.team-rate'),
+    const team = (name,key,chance,drop) => [row(name, b=>pct(b[chance]),'.team-rate'),
+      row('Comfort loss',b=>points(b[drop])),
       row('Likely player',b=>player(b[key])), row('If banned',b=>next(b[key],b.champion))];
     const conflicts = values.flatMap(b=>{
       const pick=sharedFallback(b);
@@ -47,16 +47,16 @@ export function showComparison(h,dialog,{analysis,primary,contested,theirs,ours,
     });
     content.replaceChildren(h('div.pair-table',{role:'table','aria-label':'Effect of each ban on both teams'},
       h('div.pair-row.pair-labels',{role:'row'},h('div',{role:'columnheader'},'Ban'),...pair.map(c=>h('div',{role:'columnheader'},h('b.sr',null,c),h('span.note',null,tag(c))))),
-      team(theirs,'target','chance'),team(ours,'own','ourChance'),
+      team(theirs,'target','chance','theirDrop'),team(ours,'own','ourChance','ourDrop'),
       row('Net comfort',b=>points(b.cost),'.net')),
-      conflicts.length ? h('p.conflict',null,conflicts.join(' '),firstPick ? ' '+firstPick+' has first pick.' : ' Only one team can take that pick.') : null);
+      ...(conflicts.length ? [h('p.conflict',null,conflicts.join(' '),firstPick ? ' '+firstPick+' has first pick.' : ' Only one team can take that pick.')] : []));
   };
   redraw();
   dialog.replaceChildren(h('form',{method:'dialog'},h('button.close',{'aria-label':'Close options'},'Close')),
     h('h2',{id:'compare-title'},'Compare bans'),
     h('p',null,'Choose two bans to compare. The draft stays as it is.'),
     h('div.pair-controls',null,controls),content,
-    h('p.note',null,'Team percentages estimate pick chances now. “If banned” shows the named player’s leading option after removing that champion. Net comfort subtracts our loss from theirs. A negative score costs us more.'),
+    h('p.note',null,'Team percentages estimate pick chances now. “If banned” shows the named player’s leading option after removing that champion. Comfort loss estimates the cost in model points. A negative loss means the alternatives are more familiar. Net comfort subtracts our loss from theirs before rounding.'),
     h('div.pair-tools',null,save,pinned ? h('button',{id:'remove-pair',onclick:()=>{dialog.close();onPin(null);}},'Remove from brief') : null,
       h('button.link.study-link',{onclick:study},'Who picked the targets?')));
   dialog.showModal(); dialog.scrollTop=0;
