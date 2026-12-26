@@ -6,11 +6,13 @@ In a fearless series a champion picked by either team is gone for both teams unt
 
 ## What a coach does with it
 
-**Replay a series.** Pick either side of any of the 1,021 complete multi-game series from 2026 and step through each draft one ban or pick at a time. The forecast only uses games played before that draft. The app opens on game 5 of Cloud9 against Karmine Corp from the Worlds 2026 Play-In.
+Replay a series. Pick either side of any of the 1,021 complete multi-game series from 2026 and step through each draft one ban or pick at a time. The forecast only uses games played before that draft. The app opens on game 5 of Cloud9 against Karmine Corp from the Worlds 2026 Play-In.
 
-**Plan a series.** Choose from 59 teams with at least ten games since June 2026, type bans and picks as they happen, and mark who won. Champions used earlier in the series are refused, with the game that used them. The pools, forecasts and ban list update after every entry. Refreshing the same tab restores the plan, including passed bans and completed games. The URL contains only the matchup and format. Start over clears the draft after confirmation. If tab storage is blocked, the planner still works and warns that a refresh would erase it.
+Rehearse from here. In the opening example, advance one step. Karmine Corp bans Nocturne. Choose Rehearse from here and enter Ambessa for Cloud9. The line uses only the earlier games and the actions already visible. Undo stops at the real Nocturne ban. Return to replay discards the rehearsal. No hypothetical match winner is assigned.
 
-**Compare bans.** The first choice is the board's leading comfort target. The second is usually the most contested champion still open. Change either to compare other champions. For example, an Ambessa ban puts K'Sante first for both top laners, but Karmine Corp has first pick. Add a pair to the brief for this step. Reveal picks shows what happened to the two original calls.
+Plan a series. Choose from 59 teams with at least ten games since June 2026, type bans and picks as they happen, and mark who won. Champions used earlier in the series are refused, with the game that used them. The pools, forecasts and ban list update after every entry. Refreshing the same tab restores the plan, including passed bans and completed games. The URL contains only the matchup and format. Start over clears the draft after confirmation. If tab storage is blocked, the planner still works and warns that a refresh would erase it.
+
+Compare bans. The first choice is the board's leading comfort target. The second is usually the most contested champion still open. Change either to compare other champions. For example, an Ambessa ban puts K'Sante first for both top laners, but Karmine Corp has first pick. Add a pair to the brief for this step. Reveal picks shows what happened to the two original calls.
 
 For each opposing player the screen shows:
 
@@ -72,6 +74,6 @@ JetBrains Junie wrote the test suites and the scouting brief, and reviewed the w
 
 ## Data and legal
 
-Draft data comes from [Leaguepedia](https://lol.fandom.com) under CC BY-SA 3.0. The packed file in `web/data/` keeps that license. The code is MIT.
+Draft data comes from [Leaguepedia](https://lol.fandom.com) under CC BY-SA 3.0. The packed file in `web/data/` keeps that license. The code is MIT. IBM Plex Sans and IBM Plex Sans Condensed are distributed under the [SIL Open Font License 1.1](web/fonts/LICENSE.txt).
 
 Game Five isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

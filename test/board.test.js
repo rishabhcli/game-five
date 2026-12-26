@@ -75,3 +75,25 @@ test('a malformed deep link cannot create a missing or fractional draft step', a
   assert.equal(bounded('-9',5,1,5),1);
   assert.equal(bounded('21',0,0,20),20);
 });
+
+import {undoEntry} from '../web/engine/board.js';
+import {readFileSync} from 'node:fs';
+import {unpack} from '../web/engine/dataset.js';
+import {seriesIndex} from '../web/engine/series.js';
+
+test('every visible prefix is actionable, including the seven drafts with a skipped ban', () => {
+  const data=unpack(JSON.parse(readFileSync(new URL('../web/data/games.json',import.meta.url))));
+  for (const series of seriesIndex(data).records.values()) for (const record of series) {
+    for (const side of [record.first,record.second]) for (let i=0;i<=SEQUENCE.length;i++) {
+      const g=fromHistory(record,side.team,i);
+      assert.equal(nextSlot(g)?.index ?? SEQUENCE.length,i);
+      if (i < SEQUENCE.length) assert.equal(g.winner,null);
+    }
+  }
+});
+test('a rehearsal can undo its own actions, never the real prefix or final result', () => {
+  const g=emptyGame(false);g.them.bans[0]='A';g.us.bans[0]='';
+  assert.equal(undoEntry(g,1),true);assert.equal(nextSlot(g).index,1);
+  assert.equal(undoEntry(g,1),false);assert.equal(g.them.bans[0],'A');
+  g.winner='us';assert.equal(undoEntry(g),false);
+});

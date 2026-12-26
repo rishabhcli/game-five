@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = process.argv[2] ?? 'http://localhost:4173';
-assert.ok(['127.0.0.1','localhost','game-five-draft.netlify.app'].includes(new URL(origin).hostname));
+const host = new URL(origin);
+assert.ok(['127.0.0.1','localhost'].includes(host.hostname) ||
+  (host.protocol === 'https:' && /^(?:[a-z0-9]+--)?game-five-draft\.netlify\.app$/.test(host.hostname)));
 const browser = await chromium.launch({headless:true});
 try {
   const page = await browser.newPage();
@@ -107,6 +109,38 @@ try {
     await assertBoard(); await page.locator('#entry').press('Enter');
   };
   await page.setViewportSize({width:1280,height:720});
+  await page.locator('#next-step').click();
+  const original = await page.locator('#decision').innerText();
+  const startUrl = page.url();
+  await page.locator('#try-line').click();
+  await focusIs('entry');
+  assert.equal(await page.locator('#reveal').count(),0);
+  assert.equal(await page.getByText('Undo',{exact:true}).isDisabled(),true);
+  assert.match(await page.locator('.open').innerText(),/Nocturne/);
+  assert.match(await page.locator('label[for=entry]').innerText(),/Cloud9, ban 1/);
+  await enter('Rumble'); assert.match(await page.locator('#entry-note').innerText(),/used in game 1/);
+  await enter('Nocturne'); assert.match(await page.locator('#entry-note').innerText(),/already/);
+  await enter('Ambessa'); assert.equal(page.url(),startUrl);
+  assert.equal(await page.locator('#compare option[value=Ambessa]').count(),0);
+  assert.match(await sheet(),/Rehearsal only:/);
+  await page.getByText('Undo',{exact:true}).click();
+  assert.equal(await page.getByText('Undo',{exact:true}).isDisabled(),true);
+  await enter('Ambessa');
+  await page.locator('#tab-plan').click(); assert.doesNotMatch(await page.locator('.open').innerText(),/Ambessa/);
+  await page.locator('#tab-replay').click(); assert.match(await page.locator('.open').innerText(),/Ambessa/);
+  for(let i=2;i<20;i++) {
+    if (await page.getByText('No ban',{exact:true}).count()) await page.getByText('No ban',{exact:true}).click();
+    else await enter(await page.locator('#legal option').first().getAttribute('value'));
+  }
+  assert.match(await page.locator('.open').innerText(),/Practice draft complete/);
+  assert.equal(await page.locator('#win-us,#ban-result,#reveal').count(),0);
+  await page.locator('#undo-line').click(); await focusIs('entry');
+  await page.locator('#leave-line').click(); await focusIs('try-line');
+  assert.equal(page.url(),startUrl);
+  assert.equal(await page.locator('#decision').innerText(),original);
+  assert.doesNotMatch(await page.locator('.open').innerText(),/Ambessa/);
+  await page.locator('#step-back').click();
+  console.log('Frozen rehearsal, actual prefix, history, mode isolation and undo OK');
   await page.locator('#tab-plan').click();
   await enter('!!!'); assert.match(await page.locator('#entry-note').innerText(),/Enter/);
   await enter('A'); assert.match(await page.locator('#entry-note').innerText(),/more letters/);

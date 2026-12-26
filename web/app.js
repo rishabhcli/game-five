@@ -8,7 +8,7 @@ import { alternative, grade, mostContested, outcome } from './engine/decision.js
 import { showComparison, comparisonBrief } from './compare.js';
 import { draftBrief } from './engine/brief.js';
 import { banStudy } from './ban-study.js';
-import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot, resolveEntry, bounded } from './engine/board.js';
+import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot, resolveEntry, bounded, undoEntry } from './engine/board.js';
 
 const $ = (id) => document.getElementById(id);
 /** Tiny element builder: h('div.row', {onclick}, ...children). Text is always escaped by the DOM. */
@@ -73,6 +73,8 @@ function situation() {
   const replay = state.mode === 'replay';
   const history = replay ? inSeries() : [];
   const board = replay ? history.map((g, i) => (i < state.game ? fromHistory(g, state.us) : fromHistory(g, state.us, i === state.game ? state.step : 0))) : state.plan;
+  const drill = replay && !!state.drill;
+  if (drill) board[state.game] = state.drill.game;
   const current = board[state.game];
   const record = history[state.game];
   const cut = replay ? record.date : '9999';
@@ -87,11 +89,11 @@ function situation() {
   const bans = bansOf(current);
   const excluded = new Set([...used.keys(), ...bans, ...picksOf(current)]);
   const roleShare = (c, r) => m.meta[r].share(c);
-  const locked = replay && state.step === SEQUENCE.length
+  const locked = replay && !drill && state.step === SEQUENCE.length
     ? { them: (record.first.team === state.them ? record.first : record.second).comp.map((c) => (current.them.picks.includes(c) ? c : null)), us: (record.first.team === state.us ? record.first : record.second).comp.map((c) => (current.us.picks.includes(c) ? c : null)) }
     : { them: assignRoles(current.them.picks, roleShare), us: assignRoles(current.us.picks, roleShare) };
   const bestOf = replay ? (Math.max(...history.map((g) => (g.winner === state.us ? 1 : 0)).reduce((a, w) => [a[0] + w, a[1] + 1 - w], [0, 0])) * 2 - 1) : state.bestOf;
-  return { replay, history, board, current, record, m, them, us, date, league, used, bans, excluded, locked, bestOf, n: state.game + 1 };
+  return { replay, drill, history, board, current, record, m, them, us, date, league, used, bans, excluded, locked, bestOf, n: state.game + 1 };
 }
 
 // ---------- series log ----------
@@ -115,21 +117,32 @@ function seriesLog(s) {
       const known = g && i < state.game;
       const won = known && g.winner ? (g.winner === 'us' ? state.us : state.them) : null;
       return h(`li${open ? '.open' : ''}${!g || i > state.game ? '.later' : ''}`, null,
-        h('button.game-head', { id:'game-'+i, onclick: () => { state.game = i; state.step = 0; state.compare=null; render({keepFocus:'game-'+i}); }, disabled: !g, 'aria-current': open ? 'step' : null },
+        h('button.game-head', { id:'game-'+i, onclick: () => { state.game = i; state.step = 0; state.compare=null; render({keepFocus:'game-'+i}); }, disabled: !g || s.drill, 'aria-current': open ? 'step' : null },
           h('span.game-no', null, `Game ${i + 1}`),
-          h('span.note', null, open ? (s.replay ? stepLabel(state.step) : 'drafting') : won ? `won by ${won}` : known ? 'played' : g ? '' : s.replay ? 'not needed' : 'to come')),
-        open ? (s.replay ? replayControls(s) : entryControls(s)) : null,
+          h('span.note', null, open ? (s.drill ? 'rehearsal' : s.replay ? stepLabel(state.step) : 'drafting') : won ? `won by ${won}` : known ? 'played' : g ? '' : s.replay ? 'not needed' : 'to come')),
+        open ? (s.replay && !s.drill ? replayControls(s) : entryControls(s)) : null,
         (known || open) && g ? [draftLine(state.them, g.them.picks, g.them.bans, open), draftLine(state.us, g.us.picks, g.us.bans, open)] : null);
     })));
 }
 /** Spoken summary after each change, for screen readers. */
 function statusLine(s) {
-  if (s.replay && state.step >= SEQUENCE.length) return `Game ${s.n}, draft complete. ${s.current.winner === 'us' ? state.us : state.them} won.`;
+  if (s.replay && !s.drill && state.step >= SEQUENCE.length) return `Game ${s.n}, draft complete. ${s.current.winner === 'us' ? state.us : state.them} won.`;
   const slot = nextSlot(s.current);
-  return `Game ${s.n}, ${s.replay ? stepLabel(state.step) : slot ? `next is ${slot.side === 'us' ? state.us : state.them} ${slot.kind === 'bans' ? 'ban' : 'pick'} ${slot.slot + 1}` : 'draft complete'}.`;
+  return `Game ${s.n}, ${s.replay && !s.drill ? stepLabel(state.step) : slot ? `next is ${slot.side === 'us' ? state.us : state.them} ${slot.kind === 'bans' ? 'ban' : 'pick'} ${slot.slot + 1}` : 'draft complete'}.`;
 }
 const stepLabel = (step) => (step === 0 ? 'before the draft' : step >= SEQUENCE.length ? 'draft complete' : step <= 6 ? `ban ${step} of 6` : step <= 12 ? `pick ${step - 6} of 10` : step <= 16 ? `ban ${step - 6} of 10` : `pick ${step - 10} of 10`);
 
+function rehearse(s) {
+  // Keep the cutoff and the actual replay step. Only edit a copy of the visible prefix.
+  state.drill={game:structuredClone(s.current),compare:state.compare,pair:state.pair,view:state.view};
+  render({keepFocus:'entry'});
+}
+function leaveRehearsal() {
+  const {compare,pair,view}=state.drill;
+  Object.assign(state,{drill:null,compare,pair,view});
+  restorePending=true;
+  render({keepFocus:'try-line'});
+}
 function replayControls(s) {
   const go = (step, id) => { state.step = Math.max(0, Math.min(SEQUENCE.length, step)); render({ keepFocus: id }); };
   const last = state.game === s.board.length - 1;
@@ -140,6 +153,7 @@ function replayControls(s) {
       h('button', { id: 'next-step', onclick: () => (state.step >= SEQUENCE.length && !last ? (state.game++, state.step = 0, state.compare=null, render({ keepFocus: 'next-step' })) : go(state.step + 1, 'next-step')), disabled: last && state.step >= SEQUENCE.length },
         state.step >= SEQUENCE.length && !last ? `Go to game ${state.game + 2}` : 'Next step'),
       h('button', { id: 'step-end', onclick: () => go(SEQUENCE.length, 'next-step'), disabled: state.step >= SEQUENCE.length }, 'Show result')),
+    state.step < SEQUENCE.length ? h('button',{id:'try-line',onclick:()=>rehearse(s)},'Rehearse from here') : null,
     state.step >= SEQUENCE.length ? h('p.result', null, `${s.current.winner === 'us' ? state.us : state.them} won game ${s.n}.`) : null);
 }
 
@@ -150,7 +164,7 @@ function entryControls(s) {
       h('button',{onclick:()=>{state.game=state.plan.length-1; render({keepFocus:'entry'});}},'Return to latest game'));
   const slot = nextSlot(s.current);
   const legal = [...new Set(s.m.champions.flatMap((c) => [...c]))].filter((c) => !s.excluded.has(c)).sort();
-  const put = (value) => { s.current[slot.side][slot.kind][slot.slot] = value; render({ keepFocus: nextSlot(s.current) ? 'entry' : 'win-us' }); };
+  const put = (value) => { s.current[slot.side][slot.kind][slot.slot] = value; render({ keepFocus: nextSlot(s.current) ? 'entry' : s.drill ? 'undo-line' : 'win-us' }); };
   const submit = (e) => {
     e.preventDefault();
     const {champion,error} = resolveEntry($('entry').value, legal, s.used, s.excluded);
@@ -159,12 +173,9 @@ function entryControls(s) {
     $('entry').setAttribute('aria-invalid','true');
     $('entry').focus();
   };
+  const floor=s.drill ? state.step : 0;
   const undo = () => {
-    for (let i = SEQUENCE.length - 1; i >= 0; i--) {
-      const { team, kind, slot: k } = SEQUENCE[i];
-      const target = s.current[(team === 'first') === s.current.usFirst ? 'us' : 'them'][kind];
-      if (target[k] !== null) { target[k] = null; return render({ keepFocus: 'entry' }); }
-    }
+    if (undoEntry(s.current,floor)) render({keepFocus:'entry'});
   };
   const finish = (winner) => {
     s.current.winner = winner;
@@ -176,14 +187,18 @@ function entryControls(s) {
   const started = [s.current.us, s.current.them].some((t) => [...t.bans, ...t.picks].some((c) => c !== null));
   const whose = slot && (slot.side === 'us' ? state.us : state.them);
   return h('div.controls', null,
-    !started ? h('label.check', null, h('input', { id:'first-pick', type: 'checkbox', checked: s.current.usFirst, onchange: (e) => { s.current.usFirst = e.target.checked; render({keepFocus:'first-pick'}); } }), `${state.us} has first pick`) : null,
+    s.drill ? h('p.note',{id:'practice-note'},'Rehearsal from action '+state.step+' of 20. Earlier actions stay fixed. Returning discards this line.') : null,
+    !s.drill && !started ? h('label.check', null, h('input', { id:'first-pick', type: 'checkbox', checked: s.current.usFirst, onchange: (e) => { s.current.usFirst = e.target.checked; render({keepFocus:'first-pick'}); } }), `${state.us} has first pick`) : null,
     slot ? h('form', { onsubmit: submit },
       h('label', { for: 'entry' }, `${whose}, ${slot.kind === 'bans' ? 'ban' : 'pick'} ${slot.slot + 1}`),
       h('input', { id: 'entry', 'aria-describedby':'entry-note', list: 'legal', autocomplete: 'off', placeholder: 'Champion name', spellcheck: 'false' }),
       h('datalist', { id: 'legal' }, legal.map((c) => h('option', { value: c }))),
-      h('div.buttons', null, h('button', { type: 'submit' }, 'Add'), slot.kind === 'bans' ? h('button', { type: 'button', onclick: () => put('') }, 'No ban') : null, h('button', { type: 'button', onclick: undo, disabled: !started }, 'Undo')),
+      h('div.buttons', null, h('button', { type: 'submit' }, 'Add'), slot.kind === 'bans' ? h('button', { type: 'button', onclick: () => put('') }, 'No ban') : null, h('button', { type: 'button', onclick: undo, disabled: slot.index <= floor }, 'Undo')),
       h('p.note', { id: 'entry-note', role: 'status' }, '')) : null,
-    !slot ? h('div.buttons', null, h('button', { id:'win-us', onclick: () => finish('us') }, state.us+' won'), h('button', { onclick: () => finish('them') }, state.them+' won'), h('button',{onclick:undo},'Undo')) : null);
+    !slot && s.drill ? [h('p.result',null,'Practice draft complete. No match result is assumed.'),
+      h('button',{id:'undo-line',onclick:undo},'Undo last pick')] : null,
+    s.drill ? h('button',{id:'leave-line',onclick:leaveRehearsal},'Return to replay') : null,
+    !slot && !s.drill ? h('div.buttons', null, h('button', { id:'win-us', onclick: () => finish('us') }, state.us+' won'), h('button', { onclick: () => finish('them') }, state.them+' won'), h('button',{onclick:undo},'Undo')) : null);
 }
 
 // ---------- pools ----------
@@ -242,7 +257,7 @@ function pools(s) {
 
 // ---------- bans ----------
 function rankBans(s) {
-  s.bansDone = (s.replay ? state.step : nextSlot(s.current)?.index ?? SEQUENCE.length) >= 16;
+  s.bansDone = (s.replay && !s.drill ? state.step : nextSlot(s.current)?.index ?? SEQUENCE.length) >= 16;
   if (s.bansDone) return [];
   s.analysis = evaluateBans(s.m,s.them,s.us,{date:s.date,league:s.league,n:s.n,excluded:s.excluded},
     {limit:8,lockedThem:s.locked.them,lockedUs:s.locked.us,comfort:s.replay ? COMFORT.replay : COMFORT.plan});
@@ -276,12 +291,12 @@ function revealedCalls(s,ctx) {
 
 function decision(s) {
   const head = h('div.matchup', null,
-    h('p.kicker', null, `Fearless  /  Game ${s.n}  /  ${s.used.size} champions gone`),
+    h('p.kicker', null, `${s.drill ? 'Rehearsal' : 'Fearless'}  /  Game ${s.n}  /  ${s.used.size} champions gone`),
     h('h2', {'aria-label':shortName(state.us)+' versus '+shortName(state.them)}, shortName(state.us), h('span.vs',null,' vs '), shortName(state.them)),
     h('p.note', null, s.replay ? `${s.record.event} · ${day(s.date)}` : `Planning a best of ${s.bestOf} · ${day(s.date)} rosters`));
   const ctx = { date:s.date, league:s.league, n:s.n, excluded:s.excluded };
   const panel = (...children) => h('section.decision',{id:'decision','aria-label':'Draft decision'},head,...children);
-  if (s.replay && state.step === SEQUENCE.length) {
+  if (s.replay && !s.drill && state.step === SEQUENCE.length) {
     const opening = lineupForecast(s.m,s.them,{ ...ctx, excluded:new Set(s.used.keys()) });
     const {hits,rows} = grade(opening, s.locked.them);
     return panel(h('div.call',null,h('h2',null,`${hits} of 5 ${shortName(state.them)} picks made the opening top five`),
@@ -289,7 +304,7 @@ function decision(s) {
       h('button.accent',{id:'rewind',onclick:()=>{state.step=0;render({keepFocus:'reveal'});}},'Replay draft'));
   }
   const target = s.boardRows.find(b => b.champion === state.compare) ?? s.boardRows[0];
-  const reveal = s.replay ? h('button.accent',{id:'reveal', onclick:()=>{state.step=SEQUENCE.length;render({keepFocus:'rewind'});}},'Reveal picks') : null;
+  const reveal = s.drill ? h('button.accent',{id:'exit-rehearsal',onclick:leaveRehearsal},'Back to replay') : s.replay ? h('button.accent',{id:'reveal', onclick:()=>{state.step=SEQUENCE.length;render({keepFocus:'rewind'});}},'Reveal picks') : null;
   if (!target) return panel(h('div.call',null,h('h2',null,s.bansDone ? 'Ban phase complete' : 'No ranked bans yet'),h('p',null,statusLine(s))), reveal);
   const {champion,player,role,record} = target;
   const dist = s.m.distribution(player,role,ctx);
@@ -341,7 +356,7 @@ function briefText() {
     bans: rankBans(s).slice(0,5), locks:s.locked.them, bansDone:s.bansDone,
   });
   const extra = state.pair && s.analysis ? comparisonBrief(s.analysis,state.pair) : [];
-  return [brief,...extra].join('\n');
+  return (s.drill ? 'Rehearsal only: ' : '') + [brief,...extra].join('\n');
 }
 async function copyBrief() {
   const button = $('copy');
@@ -400,6 +415,10 @@ function setup() {
   const teamOptions = catalog[state.mode].map((t) => [t, t.replace(/\s*\(.*\)$/, '')]);
   const box = $('setup');
   if (state.mode === 'replay') {
+    if (state.drill) {
+      box.replaceChildren(h('span.note',null,'Rehearsing game '+(state.game+1)+'. Return to replay to change matches.'));
+      return;
+    }
     const list = seriesOf(state.us);
     box.replaceChildren(select('Our team', state.us, teamOptions, (v) => { state.us = v; const s = seriesOf(v)[0]; pickSeries(s); render(); }),
       select('Series', state.seriesId, list.map((s) => [s.id, `${day(s.date)}  vs ${shortName(s.them)}, ${s.event}`]), (v) => { pickSeries(list.find((s) => s.id === v)); render(); }));
@@ -454,7 +473,7 @@ function printSheet() {
   const s = situation();
   const list = briefText().split('\n');
   $('sheet').replaceChildren(h('h1',null,'Game Five · '+list.shift()),
-    h('p',null,s.replay ? s.record.event+' · '+stepLabel(state.step) : statusLine(s)),
+    h('p',null,s.replay && !s.drill ? s.record.event+' · '+stepLabel(state.step) : statusLine(s)),
     h('p',null,'Current bans: '+(s.bans.join(', ')||'none')),
     h('p',null,'Our picks: '+(s.current.us.picks.filter(Boolean).join(', ')||'none')),
     h('pre',null,list.join('\n')),
@@ -530,11 +549,11 @@ async function start() {
     savedModes.set(state.mode, { ...state });
     const saved = savedModes.get(b.dataset.mode);
     if (saved) {
-      Object.assign(state,saved);
+      Object.assign(state,{drill:null},saved);
       restorePending=state.mode==='plan' && !saved.position;
     }
     else {
-      state.mode = b.dataset.mode; state.step=0; state.view='them';
+      state.mode = b.dataset.mode; state.drill=null; state.step=0; state.view='them';
       if (state.mode==='plan') {
         if (!catalog.plan.includes(state.us)) state.us = catalog.plan.includes(DEFAULT_SERIES.us) ? DEFAULT_SERIES.us : catalog.plan[0];
         if (state.us === state.them || !catalog.plan.includes(state.them)) state.them=catalog.plan.find(t=>t!==state.us);

@@ -17,7 +17,11 @@ export const sideOf = (game, team) => ((team === 'first') === game.usFirst ? 'us
 export function fromHistory(record, us, step = SEQUENCE.length) {
   const usFirst = record.first.team === us;
   const game = emptyGame(usFirst);
-  SEQUENCE.slice(0, step).forEach(({ team, kind, slot }) => { game[sideOf(game, team)][kind][slot] = record[team][kind][slot]; });
+  SEQUENCE.slice(0, step).forEach(({ team, kind, slot }) => {
+    const value = record[team][kind][slot];
+    // An observed pass consumes the slot. Only unseen actions remain null.
+    game[sideOf(game, team)][kind][slot] = kind === 'bans' && !value ? '' : value;
+  });
   if (step >= SEQUENCE.length) game.winner = record.winner === us ? 'us' : 'them';
   return game;
 }
@@ -73,4 +77,13 @@ export function resolveEntry(text, legal, used, excluded) {
 export function bounded(value, fallback, min, max) {
   const n = Number(value);
   return value !== null && value !== '' && Number.isInteger(n) ? Math.max(min, Math.min(n, max)) : fallback;
+}
+
+/** Undo only the actions a coach entered. A replay prefix stays frozen. */
+export function undoEntry(game, floor = 0) {
+  const index = (nextSlot(game)?.index ?? SEQUENCE.length) - 1;
+  if (index < floor || game.winner) return false;
+  const {team,kind,slot}=SEQUENCE[index];
+  game[sideOf(game,team)][kind][slot]=null;
+  return true;
 }
