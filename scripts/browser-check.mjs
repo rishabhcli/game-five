@@ -40,5 +40,47 @@ try {
   await page.locator('#reveal').click();
   assert.match(await page.locator('#decision').innerText(), /4 of 5/);
   await page.locator('#rewind').click();
+  const assertBoard = async () => {
+    assert.equal(new URL(page.url()).origin,new URL(origin).origin);
+    assert.equal(await page.title(),'Game Five: fearless draft planner');
+    assert.match(await page.locator('#decision').innerText(),/Cloud9/);
+  };
+  const enter = async text => {
+    await assertBoard(); await page.locator('#entry').fill(text);
+    await assertBoard(); await page.locator('#entry').press('Enter');
+  };
+  await page.setViewportSize({width:1280,height:720});
+  await page.locator('#tab-plan').click();
+  await enter('!!!'); assert.match(await page.locator('#entry-note').innerText(),/Enter/);
+  await enter('A'); assert.match(await page.locator('#entry-note').innerText(),/more letters/);
+  await enter('Ahri'); await enter('Ahri');
+  assert.match(await page.locator('#entry-note').innerText(),/already/);
+  await page.locator('#tab-replay').click(); assert.match(page.url(),/game=5&step=0/);
+  await page.locator('#tab-plan').click(); assert.match(await page.locator('.open').innerText(),/Ahri/);
+  let firstPick;
+  for (let i=1; i<20; i++) {
+    if (await page.getByText('No ban',{exact:true}).count()) await page.getByText('No ban',{exact:true}).click();
+    else {
+      const name=await page.locator('#legal option').first().getAttribute('value');
+      firstPick ??= name; await enter(name);
+    }
+    if (i < 19) assert.equal(await page.locator('#win-us').count(),0);
+  }
+  await page.locator('#win-us').click(); await enter(firstPick);
+  assert.match(await page.locator('#entry-note').innerText(),/used in game 1/);
+  console.log('20 actions, illegal repeats, mode restoration OK');
+  const url = new URL(origin); url.hash='game=oops&step=-3';
+  await page.route('**/data/backtest.json*', route => route.fulfill({status:503,body:'offline'}));
+  await page.goto(url.href); await page.reload();
+  await page.locator('#compare').waitFor({timeout:8000});
+  await page.locator('.method-link').click(); assert.match(await page.locator('#method').innerText(),/unavailable/);
+  await page.unroute('**/data/backtest.json*'); await page.getByText('Retry results').click();
+  await page.getByText('Before the first ban',{exact:true}).waitFor({timeout:8000});
+  await page.route('**/data/games.json*',route=>route.fulfill({json:{dict:[],games:[]}}));
+  await page.reload(); await page.getByText('Retry draft').waitFor({timeout:8000});
+  await page.unroute('**/data/games.json*'); await page.getByText('Retry draft').click();
+  await page.locator('#compare').waitFor({timeout:8000});
+  assert.match(page.url(),/game=5&step=0/);
+  console.log('Report retry, empty data and invalid link recovery OK');
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); }

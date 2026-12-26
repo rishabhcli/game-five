@@ -54,3 +54,10 @@ test('draftBrief calls an unused series clear and keeps the bans section when em
     forecast: [], likely: [], bans: [],
   }), 'Us vs Them, game 1 of 3, 2026-01-02\nGone: nothing yet.\n\nBans to talk about:');
 });
+test('finished draft has locked picks rather than misleading future alternatives', () => {
+  const text = draftBrief({ us:'C9',them:'KC',n:5,bestOf:5,date:'2026-10-15',used:new Map(),
+    forecast:[], likely:[{role:0,player:'Canna',dist:[]}], bans:[],locks:['Ambessa'],bansDone:true });
+  assert.match(text,/locked Ambessa/);
+  assert.match(text,/Ban phase complete/);
+  assert.doesNotMatch(text,/talk about/);
+});

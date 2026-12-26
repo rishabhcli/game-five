@@ -59,3 +59,19 @@ test('nextSlot follows the sequence, treats an empty ban as filled, and returns 
   }
   assert.equal(nextSlot(game), null);
 });
+test('entry rejects punctuation and ambiguous prefixes without substituting a different pick', async () => {
+  const {resolveEntry} = await import('../web/engine/board.js');
+  const pick = text => resolveEntry(text,['Ahri','Ashe','Viktor',"Kai'Sa"],new Map([['Vi',1]]),new Set(['Vi',"K'Sante"]));
+  assert.match(pick('!!!').error,/Enter/);
+  assert.match(pick('a').error,/Ahri, Ashe/);
+  assert.match(pick('Vi').error,/game 1/);
+  assert.match(pick('ksante').error,/already/);
+  assert.equal(pick('Kaisa').champion,"Kai'Sa");
+  assert.equal(pick('vik').champion,'Viktor');
+});
+test('a malformed deep link cannot create a missing or fractional draft step', async () => {
+  const {bounded} = await import('../web/engine/board.js');
+  for (const v of [null,'','oops','1.5','Infinity']) assert.equal(bounded(v,5,1,5),5);
+  assert.equal(bounded('-9',5,1,5),1);
+  assert.equal(bounded('21',0,0,20),20);
+});

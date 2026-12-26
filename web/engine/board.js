@@ -55,3 +55,22 @@ export function nextSlot(game) {
   const i = SEQUENCE.findIndex(({ team, kind, slot }) => game[sideOf(game, team)][kind][slot] === null);
   return i < 0 ? null : { ...SEQUENCE[i], side: sideOf(game, SEQUENCE[i].team), index: i };
 }
+
+const normalize = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Exact names win, including illegal names. Never silently substitute another champion. */
+export function resolveEntry(text, legal, used, excluded) {
+  const key = normalize(text);
+  if (!key) return { error:'Enter a champion name.' };
+  for (const [c,n] of used) if (normalize(c) === key) return { error:`${c} was used in game ${n}.` };
+  for (const c of excluded) if (normalize(c) === key) return { error:`${c} was already picked or banned this game.` };
+  const matches = legal.filter(c => normalize(c).startsWith(key));
+  const exact = matches.find(c => normalize(c) === key);
+  if (exact || matches.length === 1) return { champion:exact ?? matches[0] };
+  if (!matches.length) return { error:'No legal champion by that name. Check the spelling or pick from the list.' };
+  return { error:`Type more letters. Matches include ${matches.slice(0,3).join(', ')}.` };
+}
+
+export function bounded(value, fallback, min, max) {
+  const n = Number(value);
+  return value !== null && value !== '' && Number.isInteger(n) ? Math.max(min, Math.min(n, max)) : fallback;
+}

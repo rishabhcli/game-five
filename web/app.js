@@ -4,7 +4,7 @@ import { WEIGHTS } from './engine/opening.js';
 import { COMFORT, banBoard, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
 import { alternative, grade } from './engine/decision.js';
 import { draftBrief } from './engine/brief.js';
-import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot } from './engine/board.js';
+import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot, resolveEntry, bounded } from './engine/board.js';
 
 const $ = (id) => document.getElementById(id);
 /** Tiny element builder: h('div.row', {onclick}, ...children). Text is always escaped by the DOM. */
@@ -31,6 +31,7 @@ const DEFAULT_SERIES = { us: 'Cloud9', them: 'Karmine Corp', date: '2026-10-15' 
 let games = [];
 let backtest = null;
 let teams = [];
+const savedModes = new Map();
 const state = { mode: 'replay', us: 'Cloud9', them: 'Karmine Corp', seriesId: null, game: 0, step: 0, view: 'them', bestOf: 5, plan: [], entry: null };
 let model = null;
 let modelKey = '';
@@ -144,17 +145,20 @@ function replayControls(s) {
 }
 
 function entryControls(s) {
+  if (s.current.winner) return h('div.controls', null,
+    h('p.result',null,(s.current.winner === 'us' ? state.us : state.them)+' won game '+s.n+'.'),
+    state.game === state.plan.length-1 ? h('button',{onclick:()=>{s.current.winner=null;render();}},'Edit result') :
+      h('button',{onclick:()=>{state.game=state.plan.length-1; render({keepFocus:'entry'});}},'Return to latest game'));
   const slot = nextSlot(s.current);
   const legal = [...new Set(s.m.champions.flatMap((c) => [...c]))].filter((c) => !s.excluded.has(c)).sort();
-  const put = (value) => { s.current[slot.side][slot.kind][slot.slot] = value; render({ keepFocus: 'entry' }); };
+  const put = (value) => { s.current[slot.side][slot.kind][slot.slot] = value; render({ keepFocus: nextSlot(s.current) ? 'entry' : 'win-us' }); };
   const submit = (e) => {
     e.preventDefault();
-    const typed = $('entry').value.trim().toLowerCase();
-    if (!typed) return;
-    const hit = legal.find((c) => c.toLowerCase() === typed) ?? legal.find((c) => c.toLowerCase().startsWith(typed)) ?? legal.find((c) => c.toLowerCase().replace(/[^a-z]/g, '').startsWith(typed.replace(/[^a-z]/g, '')));
-    if (hit) return put(hit);
-    const gone = [...s.used].find(([c]) => c.toLowerCase().startsWith(typed));
-    $('entry-note').textContent = gone ? `${gone[0]} was used in game ${gone[1]}.` : 'No legal champion by that name.';
+    const {champion,error} = resolveEntry($('entry').value, legal, s.used, s.excluded);
+    if (champion) return put(champion);
+    $('entry-note').textContent = error;
+    $('entry').setAttribute('aria-invalid','true');
+    $('entry').focus();
   };
   const undo = () => {
     for (let i = SEQUENCE.length - 1; i >= 0; i--) {
@@ -176,11 +180,11 @@ function entryControls(s) {
     !started ? h('label.check', null, h('input', { type: 'checkbox', checked: s.current.usFirst, onchange: (e) => { s.current.usFirst = e.target.checked; render(); } }), `${state.us} has first pick`) : null,
     slot ? h('form', { onsubmit: submit },
       h('label', { for: 'entry' }, `${whose}, ${slot.kind === 'bans' ? 'ban' : 'pick'} ${slot.slot + 1}`),
-      h('input', { id: 'entry', list: 'legal', autocomplete: 'off', placeholder: 'Champion name', spellcheck: 'false' }),
+      h('input', { id: 'entry', 'aria-describedby':'entry-note', list: 'legal', autocomplete: 'off', placeholder: 'Champion name', spellcheck: 'false' }),
       h('datalist', { id: 'legal' }, legal.map((c) => h('option', { value: c }))),
       h('div.buttons', null, h('button', { type: 'submit' }, 'Add'), slot.kind === 'bans' ? h('button', { type: 'button', onclick: () => put('') }, 'No ban') : null, h('button', { type: 'button', onclick: undo, disabled: !started }, 'Undo')),
       h('p.note', { id: 'entry-note', role: 'status' }, '')) : null,
-    picksOf(s.current).length ? h('div.buttons', null, h('button', { onclick: () => finish('us') }, `${state.us} won`), h('button', { onclick: () => finish('them') }, `${state.them} won`)) : null);
+    !slot ? h('div.buttons', null, h('button', { id:'win-us', onclick: () => finish('us') }, state.us+' won'), h('button', { onclick: () => finish('them') }, state.them+' won'), h('button',{onclick:undo},'Undo')) : null);
 }
 
 // ---------- pools ----------
@@ -306,7 +310,7 @@ function briefText() {
     us: state.us, them: state.them, n: s.n, bestOf: s.bestOf, date: s.date, used: s.used,
     forecast: remaining(s,true),
     likely: lineupForecast(s.m, s.them, context),
-    bans: banBoard(s.m, s.them, s.us, context, { limit: 5, lockedThem: s.locked.them, lockedUs: s.locked.us }),
+    bans: rankBans(s).slice(0,5), locks:s.locked.them, bansDone:s.bansDone,
   });
 }
 async function copyBrief() {
@@ -329,6 +333,13 @@ function showEvidence(s, player, role, champion) {
   d.showModal();
 }
 function showMethod() {
+  if (!backtest) {
+    $('method').replaceChildren(h('form',{method:'dialog'},h('button.close',null,'Close')),
+      h('h2',{id:'method-title'},'Opening test unavailable'),
+      h('p',null,'The results file could not load. The draft still works.'),
+      h('button',{onclick:async e=>{ e.target.disabled=true; backtest=await loadReport(); $('method').close(); showMethod(); }},'Retry results'));
+    $('method').showModal(); return;
+  }
   const r = backtest.results;
   const names = Object.keys(r);
   const top = r['Game Five'];
@@ -361,10 +372,14 @@ function setup() {
     box.replaceChildren(select('Our team', state.us, teamOptions, (v) => { state.us = v; const s = seriesOf(v)[0]; pickSeries(s); render(); }),
       select('Series', state.seriesId, list.map((s) => [s.id, `${day(s.date)}  vs ${shortName(s.them)}, ${s.event}`]), (v) => { pickSeries(list.find((s) => s.id === v)); render(); }));
   } else {
-    box.replaceChildren(select('Our team', state.us, teamOptions, (v) => { state.us = v; resetPlan(); render(); }),
-      select('Opponent', state.them, teamOptions, (v) => { state.them = v; resetPlan(); render(); }),
+    box.replaceChildren(select('Our team', state.us, teamOptions, (v) => { if (state.them === v) state.them=state.us; state.us = v; resetPlan(); render(); }),
+      select('Opponent', state.them, teamOptions.filter(([t])=>t!==state.us), (v) => { state.them = v; resetPlan(); render(); }),
       select('Best of', String(state.bestOf), [['3', '3'], ['5', '5']], (v) => { state.bestOf = Number(v); render(); }),
-      h('button.plain', { onclick: () => { resetPlan(); render(); } }, 'Start over'));
+      h('button.plain', { onclick: () => { resetPlan(); render({keepFocus:'entry'}); } }, 'Start over'));
+    if (state.plan.length>1 || nextSlot(state.plan[0])?.index !== 0) {
+      for (const control of box.querySelectorAll('select')) control.disabled=true;
+      box.append(h('span.note',null,'Start over to change teams or format.'));
+    }
   }
 }
 function pickSeries(s) { if (!s) return; state.compare = null; state.seriesId = s.id; state.them = s.them; state.game = Math.min(state.game, s.us + s.opp - 1); state.step = 0; }
@@ -384,30 +399,55 @@ function render({ keepFocus } = {}) {
   for (const el of $('app').querySelectorAll('section')) { el.id = el.className; el.tabIndex = -1; }
   if (keepFocus) ($(keepFocus)?.disabled ? $('step-back') : $(keepFocus))?.focus();
   $('status').textContent = statusLine(s);
-  const q = state.mode === 'replay' ? { us: state.us, series: state.seriesId, game: s.n, step: state.step } : { plan: 1, us: state.us, them: state.them };
+  const q = state.mode === 'replay' ? { us: state.us, series: state.seriesId, game: s.n, step: state.step } : { plan: 1, us: state.us, them: state.them, bo: state.bestOf };
   history.replaceState(null, '', `#${new URLSearchParams(q)}`);
 }
 
+async function fetchData(name) {
+  const response = await fetch('data/'+name+'.json?schema=2',{ cache:'no-cache', signal:AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error('Missing data');
+  return response.json();
+}
+async function loadReport() {
+  try {
+    const report = await fetchData('backtest');
+    if (report.results?.['Game Five']?.byGame?.length===5 && report.vsRole?.length===6 && report.allBans?.all) return report;
+  } catch { /* The model and replay do not depend on aggregate test results. */ }
+  return null;
+}
 async function start() {
-  const [data, bt] = await Promise.all(['data/games.json', 'data/backtest.json'].map((u) => fetch(u + '?schema=2', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); })));
+  const [data, bt] = await Promise.all([fetchData('games'), loadReport()]);
   games = unpack(data);
+  if (!games.length) throw new Error('empty');
   backtest = bt;
   const counts = new Map();
   for (const g of games) if (g.date >= '2026-06-01') for (const t of [g.first.team, g.second.team]) counts.set(t, (counts.get(t) ?? 0) + 1);
   teams = [...counts].filter(([, n]) => n >= 10).map(([t]) => t).sort((a, b) => a.localeCompare(b));
+  teams = teams.filter(team=>seriesOf(team).length);
+  if (teams.length < 2) throw new Error('No matchups');
+  if (!teams.includes(state.us)) state.us=teams[0];
   const q = new URLSearchParams(location.hash.slice(1));
   if (teams.includes(q.get('us'))) state.us = q.get('us');
   if (q.get('plan')) { state.mode = 'plan'; if (teams.includes(q.get('them'))) state.them = q.get('them'); }
   const list = seriesOf(state.us);
   const chosen = list.find((s) => s.id === q.get('series')) ?? list.find((s) => s.them === DEFAULT_SERIES.them && s.date.startsWith(DEFAULT_SERIES.date)) ?? list[0];
   const keep = state.them;
-  state.game = q.get('game') ? Number(q.get('game')) - 1 : 4;
+  state.game = bounded(q.get('game'), 5, 1, 5) - 1;
   pickSeries(chosen);
-  if (state.mode === 'plan') { state.them = keep; resetPlan(); } else if (q.get('step')) state.step = Math.min(SEQUENCE.length, Number(q.get('step')) || 0);
+  if (state.mode === 'plan') {
+    state.them = keep !== state.us && teams.includes(keep) ? keep : chosen.them;
+    state.bestOf = q.get('bo') === '3' ? 3 : 5; resetPlan();
+  } else state.step = bounded(q.get('step'),0,0,SEQUENCE.length);
   for (const b of document.querySelectorAll('.bar .tabs button')) b.addEventListener('click', () => {
     if (b.dataset.mode === state.mode) return;
-    state.mode = b.dataset.mode;
-    if (state.mode === 'plan') { if (!state.plan.length) resetPlan(); state.game = state.plan.length - 1; } else { pickSeries(seriesOf(state.us)[0]); }
+    savedModes.set(state.mode, { ...state });
+    const saved = savedModes.get(b.dataset.mode);
+    if (saved) Object.assign(state,saved);
+    else {
+      state.mode = b.dataset.mode; state.step=0; state.view='them';
+      if (state.mode==='plan') resetPlan();
+      else { const list=seriesOf(state.us); pickSeries(list.find(s=>s.them===state.them) ?? list[0]); }
+    }
     render();
   });
   $('toggle-setup').addEventListener('click', () => {
@@ -420,4 +460,9 @@ async function start() {
   $('open-method').addEventListener('click', showMethod);
   render();
 }
-start().catch((e) => { $('app').replaceChildren(h('p.loading', null, `Could not load the draft data (${e.message}). Serve this folder over http and reload.`)); });
+start().catch(() => {
+  $('app').replaceChildren(h('section.loading',{role:'alert'}, h('h2',null,'Draft history unavailable'),
+    h('p',null,'Check your connection and try loading the match again.'),
+    h('button',{onclick:()=>location.reload()},'Retry draft')));
+  for (const button of document.querySelectorAll('.bar button')) button.disabled=true;
+});

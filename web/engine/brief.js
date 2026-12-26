@@ -19,6 +19,8 @@ export function draftBrief(s) {
   if (s.likely.length) {
     lines.push('');
     for (const { player, role, dist } of s.likely) {
+      const lock = s.locks?.[role];
+      if (lock) { lines.push(shortName(player)+' ('+roleName(role)+'): locked '+lock+'.'); continue; }
       const forecast = s.forecast.find((item) => item.player === player && item.role === role);
       const left = forecast.games.find((game) => game.n === s.n).left;
       const top = [...dist].sort((a, b) => b.p - a.p).slice(0, 3)
@@ -27,7 +29,7 @@ export function draftBrief(s) {
     }
   }
 
-  lines.push('', 'Bans to talk about:');
+  lines.push('', s.bansDone ? 'Ban phase complete.' : 'Bans to talk about:');
   for (const { champion, player, chance, record } of s.bans.slice(0, 5)) {
     lines.push(`${champion}, ${shortName(player)}: ${percent(chance)}, ${record.wins}-${record.games - record.wins}`);
   }
