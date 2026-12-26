@@ -20,16 +20,16 @@ Click any champion to see the games behind the number. "Copy brief" puts a plain
 
 ## Does it work?
 
-Every fearless game from January 1 to November 14, 2026 was forecast from earlier games only: 29,710 picks. The weights were fitted on July to December 2025 and not touched after that. The table shows how often the champion a player locked was among the first five listed.
+Before the first ban, the model listed the eventual pick in its top five for 65.3% of 28,180 picks. Simply ranking legal champions by recent role popularity got 63.6%. The test covers 1,021 multi-game series in 2026. Each forecast uses earlier games and the known lineup and patch. Each game 5 column has only 610 picks from 61 series.
 
-| | All games | Game 1 | Game 2 | Game 3 | Game 4 | Game 5 |
-|-|-|-|-|-|-|-|
-| Game Five | 76% | 77% | 77% | 75% | 73% | 69% |
-| Same model without the used-champion list | 63% | 77% | 65% | 46% | 30% | 20% |
-| Role meta only | 74% | 75% | 75% | 72% | 71% | 65% |
-| Player history only | 65% | 65% | 66% | 65% | 66% | 62% |
+| Top five | All | Game 1 | Game 2 | Game 3 | Game 4 | Game 5 |
+|---|---|---|---|---|---|---|
+| Game Five | 65.3% | 66.8% | 65.6% | 63.5% | 62.5% | 59.2% |
+| Original weights | 64.8% | 67.1% | 65.0% | 62.0% | 61.1% | 58.0% |
+| Role meta only | 63.6% | 65.0% | 64.4% | 61.4% | 60.1% | 55.2% |
+| Forgets the series | 52.5% | 66.8% | 52.5% | 38.0% | 24.5% | 16.2% |
 
-Role meta gets close by itself. Player history adds two points overall and four in game 5. [METHODOLOGY.md](METHODOLOGY.md) has the rest, including a win-rate study and what the ban numbers leave out.
+In the opening replay, Ambessa ranked first for Canna. Four of Karmine Corp's five picks made the top five. Kai'Sa ranked sixth for Caliste. The [method](METHODOLOGY.md) explains the comparison to the old test, which supplied all bans.
 
 ## Run it
 
@@ -62,7 +62,7 @@ npm run study        # win-rate study and ban check
 
 ## How it was built
 
-JetBrains Junie wrote the test suites and the scouting brief, and reviewed the whole repository for bugs. [AI_SHOWCASE.md](AI_SHOWCASE.md) covers what it did, what it found and what was changed because of it. Claude Code was used for the model, the scripts and the interface.
+JetBrains Junie wrote the test suites and the scouting brief, and reviewed the whole repository for bugs. [AI_SHOWCASE.md](AI_SHOWCASE.md) covers what it did, what it found and what was changed because of it. Claude Code wrote the initial model, scripts and interface. ChatGPT later revised the opening model, validation and coaching interface.
 
 ## Data and legal
 

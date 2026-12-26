@@ -1,28 +1,28 @@
 // Fits the pick model on Jul-Dec 2025 and writes web/engine/weights.js. 2026 stays untouched for the backtest.
 import { readFile, writeFile } from 'node:fs/promises';
 import { unpack } from '../web/engine/dataset.js';
-import { PoolModel, FEATURES } from '../web/engine/pool-model.js';
+import { walk, completeSeries } from './walk.mjs';
+import { PoolModel, OPEN_FEATURES, FEATURES as LEGACY } from '../web/engine/pool-model.js';
 
-const [FROM, TO] = ['2025-07-01', '2026-01-01'];
+const validating = process.argv.includes('--validate');
+const opening = !process.argv.includes('--legacy');
+const FEATURES = opening ? OPEN_FEATURES : LEGACY;
+const [FROM, TO] = ['2025-07-01', validating ? '2025-10-01' : '2026-01-01'];
 const games = unpack(JSON.parse(await readFile('web/data/games.json', 'utf8')));
 const model = new PoolModel();
-const used = new Map();
+const series = completeSeries(games);
 const samples = [];
-for (const g of games) {
-  if (g.date >= TO) break;
-  if (!used.has(g.series)) used.set(g.series, new Set());
-  const burned = used.get(g.series);
-  if (g.date >= FROM && g.fearless) {
-    const excluded = new Set([...burned, ...g.first.bans, ...g.second.bans].filter(Boolean));
-    for (const side of [g.first, g.second]) side.comp.forEach((champion, role) => {
-      const rows = model.candidates(side.players[role], role, { date: g.date, league: g.league, n: g.n, excluded });
-      const y = rows.findIndex((r) => r.champion === champion);
-      if (y >= 0) samples.push({ y, X: rows.map((r) => r.x) });
-    });
-  }
-  model.ingest(g);
-  for (const c of [...g.first.comp, ...g.second.comp]) burned.add(c);
-}
+let missed = 0;
+walk(games, model, TO, (g, burned) => {
+  if (g.date < FROM || !g.fearless || (opening && !series.has(g.series))) return;
+  const excluded = opening ? burned : new Set([...burned, ...g.first.bans, ...g.second.bans].filter(Boolean));
+  for (const side of [g.first, g.second]) side.comp.forEach((champion, role) => {
+    const rows = model.candidates(side.players[role], role, { date: g.date, league: g.league, patch: g.patch, n: g.n, excluded, opening });
+    const y = rows.findIndex((r) => r.champion === champion);
+    if (y >= 0) samples.push({ y, X: rows.map((r) => r.x) });
+    else missed++;
+  });
+});
 
 // Full-batch Newton steps: the loss is convex and there are only a handful of weights.
 const K = FEATURES.length;
@@ -61,4 +61,23 @@ for (let step = 0; step < 25; step++) {
 }
 const se = FEATURES.map((_, i) => { const b = new Array(K).fill(0); b[i] = 1; return Math.sqrt(solve(H, b)[i]); });
 console.table(FEATURES.map((f, i) => ({ feature: f, weight: +w[i].toFixed(3), stdErr: +se[i].toFixed(3), z: +(w[i] / se[i]).toFixed(1) })));
-await writeFile('web/engine/weights.js', `// Written by scripts/fit.mjs from ${samples.length} picks, ${FROM} to ${TO}. Order matches FEATURES in pool-model.js.\nexport const WEIGHTS = ${JSON.stringify(w.map((v) => +v.toFixed(4)))};\n`);
+const rounded = w.map(v => +v.toFixed(4));
+console.log({ samples: samples.length, missed, rounded });
+if (validating) {
+  const evaluation = new PoolModel(rounded);
+  let loss = 0, hits = 0, count = 0;
+  walk(games, evaluation, '2026-01-01', (g, excluded) => {
+    if (g.date < TO || !series.has(g.series)) return;
+    for (const side of [g.first, g.second]) side.comp.forEach((champion, role) => {
+      const dist = evaluation.distribution(side.players[role], role, { date:g.date, league:g.league, patch:g.patch, n:g.n, excluded });
+      const rank = dist.findIndex(d => d.champion === champion);
+      if (rank >= 0 && rank < 5) hits++;
+      loss -= Math.log(Math.max(1e-6, dist[rank]?.p ?? 0)); count++;
+    });
+  });
+  console.log('Oct-Dec 2025, no bans', { opening, count, loss: loss/count, top5: hits/count });
+} else {
+  const file = opening ? 'opening' : 'weights';
+  const comment = '// Fitted by scripts/fit.mjs, ' + FROM + ' to ' + TO + ' exclusive. ' + samples.length + ' picks, ' + missed + ' outside the candidate set.\n';
+  await writeFile('web/engine/' + file + '.js', comment + 'export const WEIGHTS = ' + JSON.stringify(rounded) + ';\n');
+}

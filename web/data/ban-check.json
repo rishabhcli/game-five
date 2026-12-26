@@ -1,35 +1,35 @@
 {
  "board": {
   "game 1": {
-   "open": 1604,
-   "picked": 506,
-   "banned": 742,
-   "onTarget": 502
+   "open": 1476,
+   "picked": 420,
+   "banned": 566,
+   "onTarget": 417
   },
   "game 2": {
-   "open": 1282,
-   "picked": 426,
-   "banned": 762,
-   "onTarget": 422
+   "open": 1380,
+   "picked": 436,
+   "banned": 662,
+   "onTarget": 435
   },
   "games 3-5": {
-   "open": 866,
-   "picked": 276,
-   "banned": 686,
-   "onTarget": 274
+   "open": 937,
+   "picked": 287,
+   "banned": 615,
+   "onTarget": 285
   }
  },
  "contested": {
   "game 1": {
-   "open": 524,
-   "picked": 184,
-   "banned": 1822,
+   "open": 424,
+   "picked": 153,
+   "banned": 1618,
    "onTarget": 0
   },
   "game 2": {
    "open": 338,
    "picked": 104,
-   "banned": 1706,
+   "banned": 1704,
    "onTarget": 0
   },
   "games 3-5": {

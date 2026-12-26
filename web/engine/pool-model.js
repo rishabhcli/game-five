@@ -18,6 +18,7 @@ class FadingCounts {
 }
 
 export const FEATURES = ['roleMeta', 'leagueMeta', 'recentPool', 'yearPool', 'recentPoolLate', 'roleMetaLate', 'presence'];
+export const OPEN_FEATURES = [...FEATURES, 'patchMeta', 'banShare'];
 export const HALF_LIFE = { roleMeta: 7, leagueMeta: 21, recentPool: 30, yearPool: 180, presence: 10 };
 
 const lg = (x, floor) => Math.log(x + floor);
@@ -37,6 +38,8 @@ export class PoolModel {
     this.log = new Map();
     this.league = new Map();
     this.meta = ROLES.map(() => new FadingCounts(HALF_LIFE.roleMeta));
+    this.byPatch = new Map();
+    this.banCounts = new FadingCounts(HALF_LIFE.presence);
     this.presence = new FadingCounts(HALF_LIFE.presence);
     this.champions = ROLES.map(() => new Set());
     this.latest = null;
@@ -45,15 +48,17 @@ export class PoolModel {
   ingest(game) {
     const day = dayNumber(game.date);
     this.latest = game.date;
+    this.lastPatch = game.patch;
     for (const side of [game.first, game.second]) {
       const against = (side === game.first ? game.second : game.first).team;
-      for (const ban of side.bans) if (ban) this.presence.add(ban, day);
+      for (const ban of side.bans) if (ban) { this.presence.add(ban, day); this.banCounts.add(ban, day); }
       side.comp.forEach((champion, role) => {
         const k = `${side.players[role]}|${role}`;
         upsert(this.recent, k, () => new FadingCounts(HALF_LIFE.recentPool)).add(champion, day);
         upsert(this.year, k, () => new FadingCounts(HALF_LIFE.yearPool)).add(champion, day);
         upsert(this.log, k, () => []).push({ champion, date: game.date, n: game.n, event: game.event, against, won: game.winner === side.team });
         upsert(this.league, `${game.league}|${role}`, () => new FadingCounts(HALF_LIFE.leagueMeta)).add(champion, day);
+        if (game.patch) upsert(this.byPatch, game.patch + '|' + role, () => new FadingCounts(14)).add(champion, day);
         this.meta[role].add(champion, day);
         this.presence.add(champion, day);
         this.champions[role].add(champion);
@@ -62,13 +67,14 @@ export class PoolModel {
   }
 
   /** Feature rows for every legal champion. */
-  candidates(player, role, { date, league, n = 1, excluded = new Set() }) {
+  candidates(player, role, { date, league, n = 1, excluded = new Set(), patch = this.lastPatch, opening = this.weights?.length === OPEN_FEATURES.length }) {
     const day = dayNumber(date);
     const k = `${player}|${role}`;
     const recent = this.recent.get(k);
     const year = this.year.get(k);
     const leagueMeta = this.league.get(`${league}|${role}`);
     const late = (Math.min(n, 5) - 1) / 4;
+    const onPatch = patch ? this.byPatch.get(patch + '|' + role) : null;
     const rows = [];
     for (const champion of this.champions[role]) {
       if (excluded.has(champion)) continue;
@@ -78,7 +84,8 @@ export class PoolModel {
       rows.push({
         champion, own,
         x: [roleMeta, lg(leagueMeta ? leagueMeta.share(champion) : 0, 0.004), recentPool, lg(year ? year.count(champion, day) : 0, 0.5),
-          recentPool * late, roleMeta * late, lg(this.presence.share(champion), 0.001)],
+          recentPool * late, roleMeta * late, lg(this.presence.share(champion), 0.001),
+          ...(opening ? [lg(onPatch?.share(champion) ?? 0, 0.004), lg(this.banCounts.share(champion), 0.001)] : [])],
       });
     }
     return rows;

@@ -1,6 +1,6 @@
 import { unpack, shortName, ROLES } from './engine/dataset.js';
 import { PoolModel } from './engine/pool-model.js';
-import { WEIGHTS } from './engine/weights.js';
+import { WEIGHTS } from './engine/opening.js';
 import { COMFORT, banBoard, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
 import { draftBrief } from './engine/brief.js';
 import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot } from './engine/board.js';
@@ -73,6 +73,7 @@ function situation() {
   const record = history[state.game];
   const cut = replay ? record.date : '9999';
   const m = modelAt(cut);
+  if (replay) m.lastPatch = record.patch;
   const side = (team) => (record ? (record.first.team === team ? record.first : record.second).players : lastSide(team, cut).players);
   const them = side(state.them);
   const us = side(state.us);
@@ -274,12 +275,18 @@ function showEvidence(s, player, role, champion) {
 function showMethod() {
   const r = backtest.results;
   const names = Object.keys(r);
+  const top = r['Game Five'];
+  const rate = x => x === null ? 'n/a' : (100*x).toFixed(1)+'%';
+  const series = backtest.vsRole[0].series;
   $('method').replaceChildren(h('form', { method: 'dialog' }, h('button.close', { 'aria-label': 'Close' }, 'Close')),
-    h('h2', { id: 'method-title' }, 'Does the forecast hold up?'),
-    h('p', null, `Weights were fitted on July to December 2025. Then every fearless game from ${day(backtest.window[0])} to ${day(backtest.window[1])} was forecast from earlier games only, after bans and before picks: ${r[names[0]].all.n.toLocaleString('en-US')} picks. The table shows how often the champion a player locked was among the first five listed.`),
-    h('table', null, h('thead', null, h('tr', null, h('th', null, 'Pick in the top five'), h('th.num', null, 'All'), [1, 2, 3, 4, 5].map((n) => h('th.num', null, `Game ${n}`)))),
-      h('tbody', null, names.map((n) => h('tr', null, h('td', null, n), h('td.num', null, h('b', null, pct(r[n].all.top5))), r[n].byGame.map((g) => h('td.num', null, pct(g.top5))))))),
-    h('p', null, '"Forgets the series" is the same model without the list of used champions. By game 5 it is right one time in five.'),
+    h('h2', { id: 'method-title' }, 'Before the first ban'),
+    h('p', null, 'The actual pick made the top five ' + rate(top.all.top5) + ' of the time. The first choice was right ' + rate(top.all.top1) + ' of the time.'),
+    h('p', null, 'The test covers ' + top.all.n.toLocaleString('en-US') + ' picks across ' + series.toLocaleString('en-US') + ' multi-game series through ' + day(backtest.window[1]) + '. Each forecast knows the lineup, patch and earlier games. No bans or picks from that game are visible. Weights were fitted in 2025.'),
+    h('table', null, h('thead', null, h('tr', null, h('th', null, 'Top five'), h('th.num', null, 'All'), [1, 2, 3, 4, 5].map((n) => h('th.num', null, 'G'+n)))),
+      h('tbody', null, names.map((n) => h('tr', null, h('th', {scope:'row'}, n), h('td.num', null, h('b', null, rate(r[n].all.top5))), r[n].byGame.map((g) => h('td.num', null, rate(g.top5))))),
+        h('tr', null, h('th', {scope:'row'}, 'Picks'), [top.all, ...top.byGame].map(g => h('td.num', null, g.n.toLocaleString('en-US')))))),
+    h('p', null, 'Role meta ranks champions by recent picks for that role. It also removes used champions. The model labeled “Forgets the series” keeps them in the running. Only ' + backtest.vsRole[5].series + ' series reached game 5.'),
+    h('p', null, 'Why the older score is higher: the original model reached ' + rate(backtest.allBans.all.top5) + ' when given all bans, including four made after picks started. That test used a wider sample and cannot score the opening board.'),
     h('p', null, 'What a ban is worth: across 5,185 games, picks the player had used recently went with more wins after controlling for team rating and side (coefficient 0.277, standard error 0.088). Replays use the value from 2025 games alone, 0.348. It covers comfort and nothing else, which is why the numbers are fractions of a point.'),
     h('p', null, 'What it cannot see: scrims, solo queue, substitutions, a new patch in its first days, or a pick a team has been hiding.'));
   $('method').showModal();

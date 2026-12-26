@@ -8,29 +8,21 @@ Fearless series were found from the drafts themselves: a series counts when no c
 
 Since 2026 a team can have first pick from either side of the map. The source lists the first-pick team first, so sides are matched to drafts by comparing the five champions.
 
-## The pick model
+## The opening forecast
 
-For one player before one game, every champion still legal gets a score from seven inputs:
+The replay starts before the first ban. The model gets both starting lineups, their roles, the patch, the league, the game number and the champions already used in this series. It never sees a ban or a pick from the game being scored. Matches with identical timestamps are scored as a group before any enters the history.
 
-| Input | Fades by half in | Weight |
-|-|-|-|
-| Share of the role worldwide | 7 days | 0.86 |
-| Share of the role in this league | 21 days | 0.17 |
-| Games this player had on it lately | 30 days | 0.38 |
-| Games this player had on it this year | 180 days | 0.18 |
-| Recent games, extra weight late in a series | | 0.05 |
-| Role share, extra weight late in a series | | -0.44 |
-| How often it is picked or banned at all | 10 days | 0.52 |
+Each role's candidate set is the champions seen in that role before the match, minus those already picked in the series. A softmax turns nine weighted features into a distribution. The features are logged after smoothing. In order: worldwide role share (7-day half-life), league role share (21 days), player counts (30 and 180 days), the 30-day count and worldwide share each interacted with series depth, overall presence (10 days), patch role share (14 days) and ban share (10 days). A missing patch gives all champions the same patch feature. The current weights are in web/engine/opening.js.
 
-Scores go through a softmax, so they add up to 100% over the legal champions. The weights come from a convex fit on 12,130 picks from the second half of 2025.
+For model selection, fit July through September 2025 and check October through December 2025. The original fit used all bans. On the same 2,370 opening picks the new fit reduced log loss from 2.6714 to 2.6125. Reproduce with node scripts/fit.mjs --validate and add --legacy for the comparison. The final fit uses July through December 2025. Of 11,550 picks in multi-game series, 29 had no previous appearance in the role and could not enter the fit.
 
-The sixth weight is a finding on its own. It is negative and almost ten standard errors from zero: the deeper a series goes, the less the current meta tells you about what a player will lock.
+## The 2026 test
 
-## The test
+The test includes 1,021 multi-game series with consecutive game numbers. It leaves out 152 single games and one isolated game 2. All 28,180 picks count, including 57 unseen choices that count as misses. Log loss floors the probability at one in a million. At the same opening position, the new fit reduced log loss from 2.6525 to 2.5964 and raised top-five accuracy from 64.8% to 65.3%. The top choice alone was right 19.2% of the time.
 
-Games were walked in order. Before each one, the model forecast all ten champions knowing the bans and the champions already used, and only then was it shown the game. No 2026 game was used to pick a weight.
+The role baseline uses the same legal list, sorted by recent worldwide share. Game Five led it by 1.67 percentage points overall (95% interval 1.28 to 2.03) and 3.93 points in game 5 (0.98 to 6.72). The intervals resample whole series 2,000 times with both predictions paired. Only 61 series reached game 5. The final baseline keeps the game number but allows previously used champions. See web/data/backtest.json for sample sizes and results by role and league.
 
-The second row of the table in the README is the same model without the used-champion list. It matches in game 1, where nothing is used yet, and falls to 20% by game 5.
+The older all-bans diagnostic on 29,710 picks gets 76.2%. Four of those bans occur after six picks, and the sample includes single games. That figure cannot describe a forecast before draft. The opening test also does not validate every intermediate board, role guess or simulated later game.
 
 ## What a ban takes away
 
@@ -45,13 +37,13 @@ The ban list needed a price, so I tested whether comfort is worth anything. A lo
 
 Comfort points the same way in both years and is small next to the rating gap. Adding it to a model fitted on 2025 moves the log loss on 2026 games from 0.6463 to 0.6455, which is next to nothing. It is enough to rank bans against each other and too weak to predict a winner.
 
-The Points column is the comfort an opponent is expected to lose if a champion is banned, minus what our own players lose, times that coefficient. Replays use the 2025 value so they never lean on their own results. Plan mode uses both years. In 2026 games the top of the list is under half a point of win rate three times out of four.
+The Points column is the comfort an opponent is expected to lose if a champion is banned, minus what our own players lose, times that coefficient. Replays use the 2025 value so they never lean on their own results. Plan mode uses both years. The score is a comparison of modeled comfort, not a measured change in the chance of winning.
 
 I also tried two measures of how used up a pool is. In games 2 to 5, having more recent champions still open was linked to winning (0.279, standard error 0.128), but the share of the pool already used was not, and neither held up in games 4 and 5 alone, where there are only 384 games. So the app shows what is left and makes no claim that running a pool dry wins a series.
 
 ## Does the top suggestion get picked?
 
-In 2026, when the first champion on the list was left open, the opponent picked it 32% of the time, and it was almost always the player named (1,198 of 1,208 picks). Banning the most contested champion still legal does about as well, at 34%. The difference is that teams already ban that one 81% of the time and ban the top of this list 37% of the time, so it is more often something a coach has left open.
+Across 5,636 team perspectives, teams banned the top suggestion 1,843 times. In the 3,793 remaining cases the opponent picked it 1,143 times (30.1%), with 1,137 going to the named role. The most contested legal champion went to the opponent in 351 of 1,026 open cases (34.2%). Teams banned that champion in the other 4,610 cases. The open groups differ. These observations cannot show that making a ban causes a win.
 
 ## Limits
 
