@@ -200,3 +200,17 @@ test('legal bans stay inspectable even when both matching roles are locked', asy
   assert.equal(unused.chance,0); assert.equal(unused.ourChance,0); assert.equal(unused.cost,0);
   assert.equal(analysis.inspect('unknown'),null);
 });
+
+test('evidence and counts include the first eligible day, exclude later drafts and keep older games separate', () => {
+  const model = new PoolModel(WEIGHTS);
+  for (const date of ['2025-10-14 23:59','2025-10-15 00:01','2026-10-15 10:03','2026-10-15 12:04','2026-10-16 08:00']) {
+    model.ingest(makeGame(date,1,{winner:date.startsWith('2025')?'Red':'Blue'}));
+  }
+  const at='2026-10-15 11:00';
+  assert.deepEqual(model.appearances('Alice',0,'Aatrox',365,at).map(g=>g.date),['2025-10-15 00:01','2026-10-15 10:03']);
+  assert.deepEqual(model.record('Alice',0,'Aatrox',365,at),{games:2,wins:1});
+  assert.equal(model.appearances('Alice',0,'Aatrox',Infinity,at).length,3);
+  assert.equal(model.appearances('Alice',0,'Aatrox',365,'2026-10-15').length,3);
+  assert.equal(model.appearances('Alice',0,'Aatrox',365,at).length,2);
+  assert.equal(model.appearances('Alice',1,'Aatrox',365,at).length,0);
+});

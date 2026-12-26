@@ -1,6 +1,6 @@
 import { ROLES, shortName } from './dataset.js';
 
-const percent = (value) => `${Math.round(value * 100)}%`;
+const percent = (value) => value > 0 && value < .005 ? '<1%' : `${Math.round(value * 100)}%`;
 const roleName = (role) => (typeof role === 'number' ? (ROLES[role] ?? String(role)) : role);
 
 /** Formats current series forecasts as a plain-text scouting brief. */
@@ -29,7 +29,7 @@ export function draftBrief(s) {
     }
   }
 
-  lines.push('', s.bansDone ? 'Ban phase complete.' : 'Bans to talk about:');
+  lines.push('', s.bansDone ? 'Ban phase complete.' : 'Bans to talk about (team pick chance, player W-L in the past year):');
   for (const { champion, player, chance, record } of s.bans.slice(0, 5)) {
     lines.push(`${champion}, ${shortName(player)}: ${percent(chance)}, ${record.wins}-${record.games - record.wins}`);
   }

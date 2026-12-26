@@ -39,7 +39,7 @@ test('draftBrief formats the date, grouped fearless champions, player pools, and
     'Hazel (Top): 75% open; Aatrox 50%, Camille 30%, Gwen 20%.',
     'Jankos (Jungle): 60% open; Lee Sin 45%, Vi 35%, Jarvan IV 20%.',
     '',
-    'Bans to talk about:',
+    'Bans to talk about (team pick chance, player W-L in the past year):',
     'Rumble, Hazel: 40%, 3-2',
     'Vi, Jankos: 30%, 1-3',
     'Ahri, Player 3: 20%, 2-1',
@@ -52,7 +52,7 @@ test('draftBrief calls an unused series clear and keeps the bans section when em
   assert.equal(draftBrief({
     us: 'Us', them: 'Them', n: 1, bestOf: 3, date: '2026-01-02', used: new Map(),
     forecast: [], likely: [], bans: [],
-  }), 'Us vs Them, game 1 of 3, 2026-01-02\nGone: nothing yet.\n\nBans to talk about:');
+  }), 'Us vs Them, game 1 of 3, 2026-01-02\nGone: nothing yet.\n\nBans to talk about (team pick chance, player W-L in the past year):');
 });
 test('finished draft has locked picks rather than misleading future alternatives', () => {
   const text = draftBrief({ us:'C9',them:'KC',n:5,bestOf:5,date:'2026-10-15',used:new Map(),

@@ -19,6 +19,17 @@ try {
   };
   for(const width of [1280,390,320]) {
     await page.setViewportSize({width,height:720});
+    await page.locator('.trade .link').click();
+    assert.match(await page.locator('.evidence-rates').innerText(),/Canna 20%[\s\S]+Karmine Corp 21%/);
+    assert.equal(await page.locator('#evidence tbody tr').count(),10);
+    await page.keyboard.press('Escape'); await guard();
+    await page.locator('#compare').selectOption('Seraphine');
+    assert.match(await page.locator('.ban-context').innerText(),/4 of 4 earlier games.*-0.01 net/);
+    await page.locator('#compare-open').click();
+    assert.equal(await page.locator('#option-0').inputValue(),'Seraphine');
+    assert.doesNotMatch(await page.locator('#pair-values').innerText(),/null/);
+    await page.keyboard.press('Escape'); await guard();
+    await page.locator('#compare').selectOption('Ambessa');
     await page.locator('#compare-open').click();
     assert.match(await page.locator('#pair-values').innerText(),/K'Sante leads/);
     await page.keyboard.press('Escape');await page.locator('#open-study').click();

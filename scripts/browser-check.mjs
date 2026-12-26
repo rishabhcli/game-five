@@ -84,12 +84,27 @@ try {
     assert.equal(await page.locator('#ban-result').count(),0);
     await page.locator('.trade .link').click();
     assert.match(await page.locator('#evidence').innerText(), /Canna on Ambessa/);
+    assert.match(await page.locator('.response').innerText(),/Ambessa 20% for this player/);
+    assert.match(await page.locator('.trade').first().innerText(),/Team pick chance: Karmine Corp 21%, Cloud9 15%/);
+    assert.match(await page.locator('.evidence-rates').innerText(),/Canna 20%.*Top pick chance[\s\S]+Karmine Corp 21%/);
+    assert.match(await page.locator('.board thead').innerText(),/Team %.*1y W-L/);
+    assert.match(await page.locator('#evidence-window').innerText(),/Oct 15, 2025.*Oct 15, 2026/);
     assert.match(await page.locator('#evidence-window').innerText(),/10 games, 6 wins and 4 losses/);
     assert.equal(await page.locator('#evidence tbody tr').count(),10);
     await page.locator('#evidence-range').selectOption('all');
     assert.match(await page.locator('#evidence-window').innerText(),/26 games, 17 wins and 9 losses/);
     assert.equal(await page.locator('#evidence tbody tr').count(),26);
+    assert.match(await page.locator('#evidence-window').innerText(),/January 2025/);
+    assert.match(await page.locator('.evidence-rates').innerText(),/Canna 20%/);
     await fits(); await page.keyboard.press('Escape');
+    await page.locator('#pool-us').click();
+    await page.locator('.odds').first().click();
+    assert.match(await page.locator('.evidence-rates').innerText(),/Cloud9 .*team pick chance/);
+    await page.keyboard.press('Escape');
+    await page.locator('.board button').first().click();
+    assert.match(await page.locator('.evidence-rates').innerText(),/Karmine Corp 21%/);
+    assert.equal(await page.locator('#evidence tbody tr').count(),10);
+    await page.keyboard.press('Escape'); await page.locator('#pool-them').click();
     if (width<=820) {
       await page.locator('.jump').getByText('Bans').click();
       assert.ok((await page.locator('section.bans').boundingBox()).y < 720);

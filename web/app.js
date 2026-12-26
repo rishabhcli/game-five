@@ -26,7 +26,7 @@ function h(tag, props, ...kids) {
   el.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
   return el;
 }
-const pct = (x) => `${Math.round(x * 100)}%`;
+const pct = (x) => x > 0 && x < .005 ? '<1%' : `${Math.round(x * 100)}%`;
 const day = (d) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /** Weights were fitted on 2025, so only later series can be replayed without the model having seen them. */
@@ -214,7 +214,7 @@ function poolStrip(s, player, role) {
     const game = s.used.get(c) ?? (inGame.has(c) ? s.n : null);
     const banned = s.bans.includes(c);
     const status = game ? `gone, game ${game}` : banned ? 'banned this game' : 'open';
-    return h(`button.cell${game ? '.gone' : banned ? '.banned' : ''}`, { style: { '--w': share.toFixed(3) }, onclick: () => showEvidence(s, player, role, c), title: `${c}: ${pct(share)} of recent games, ${status}`, 'aria-label': `${c}, ${pct(share)} of recent games, ${status}` },
+    return h(`button.cell${game ? '.gone' : banned ? '.banned' : ''}`, { style: { '--w': share.toFixed(3) }, onclick: () => showEvidence(s, player, role, c, state.view), title: `${c}: ${pct(share)} of recent games, ${status}`, 'aria-label': `${c}, ${pct(share)} of recent games, ${status}` },
       h('span.name', null, c), h('span.tag', null, game ? `G${game}` : banned ? 'ban' : pct(share)));
   }), rest > 0.02 ? h('span.cell.rest', { style: { '--w': rest.toFixed(3) } }, h('span.name', null, 'other'), h('span.tag', null, pct(rest))) : null);
 }
@@ -252,7 +252,7 @@ function pools(s) {
         poolStrip(s, player, role),
         pick
           ? h('p.likely.locked', null, h('b', null, `Picked ${pick}. `), rank < 0 ? 'Not on the list before the draft.' : `Number ${rank + 1} on the list before the draft, at ${pct(before[role].dist[rank].p)}.`)
-          : h('p.likely', null, h('span.note', null, 'Likely now '), live[role].dist.slice(0, 5).map((d) => h('button.odds', { onclick: () => showEvidence(s, player, role, d.champion) }, `${d.champion} `, h('b', null, pct(d.p))))));
+          : h('p.likely', null, h('span.note', null, 'Likely now '), live[role].dist.slice(0, 5).map((d) => h('button.odds', { onclick: () => showEvidence(s, player, role, d.champion, state.view) }, `${d.champion} `, h('b', null, pct(d.p))))));
     }));
 }
 
@@ -330,10 +330,10 @@ function decision(s) {
     h('div.whatif',null,h('label',{for:'compare'},'What if we ban'),choice,h('span',null,'?'),
       groups.flatMap(([,list])=>list).length>1 ? h('button',{id:'compare-open',onclick:()=>compareBans(s,champion)},state.pair ? 'Edit brief comparison' : 'Compare bans') : null),
     h('p.response',{'aria-live':'polite'},target.target ? [shortName(player),' · ',ROLES[role],' · ',
-      h('b',null,champion,' ',pct(target.target.p)),' now. ',
+      h('b',null,champion,' ',pct(target.target.p)),' for this player. ',
       alt ? h('span',null,'After a ban: ',h('b',null,alt.champion,' ',pct(alt.p)),'.') : 'No alternative on record.'] : 'No forecast in an open opponent role.'),
     h('p.trade',null,player ? h('button.link',{onclick:()=>showEvidence(s,player,role,champion)},sample) : null,
-      `${player ? ' · ' : ''}${shortName(state.them)} ${pct(target.chance)} vs ${shortName(state.us)} ${pct(target.ourChance)} team pick chance.`),
+      `${player ? ' · ' : ''}Team pick chance: ${shortName(state.them)} ${pct(target.chance)}, ${shortName(state.us)} ${pct(target.ourChance)}.`),
     prior || why ? h('p.trade.ban-context',null,prior ? `${shortName(state.us)} banned ${champion} in ${prior} of ${state.game} earlier games. ` : '',why) : null),
     h('div.actions',null,reveal,h('button.method-link',{onclick:showMethod},'Opening accuracy')));
 }
@@ -345,11 +345,11 @@ function bans(s) {
     h('div.head', null, h('h2', null, 'What a ban takes away'),
       h('button.link.study-link',{id:'open-study',onclick:showBanStudy},'Who picked the targets?')),
     board.length ? h('table.board', null,
-      h('thead', null, h('tr', null, h('th', null, 'Ban'), h('th', null, 'For'), h('th.num', { title: 'Chance they pick it this game' }, 'Chance'), h('th.num', { title: 'Record on this champion, last 12 months' }, 'Record'), h('th.num', { title: 'Modeled comfort lost by them minus our cost, not a measured effect on wins' }, 'Points'))),
+      h('thead', null, h('tr', null, h('th', null, 'Ban'), h('th', null, 'Player'), h('th.num', { 'aria-label':'Opponent team pick chance' }, 'Team %'), h('th.num', { 'aria-label':'Player wins and losses in the past year' }, '1y W-L'), h('th.num', { title: 'Opponent comfort loss minus ours' }, 'Net pts'))),
       h('tbody', null, board.map((b) => h('tr', { onclick: () => showEvidence(s, b.player, b.role, b.champion) },
         h('td', null, h('button.link', null, b.champion)), h('td', null, shortName(b.player)), h('td.num', null, pct(b.chance)),
         h('td.num', null, `${b.record.wins}-${b.record.games - b.record.wins}`), h('td.num', null, b.cost.toFixed(2)))))) : h('p.note', null, s.bansDone ? 'All ban slots have passed.' : 'No opponent choices to rank.'),
-    h('p.note', null, 'Chance covers the whole team. Points estimate the comfort lost by both sides, net of our own cost. Matchups and patch strength are outside that estimate.'),
+    h('p.note', null, 'Team % covers any open role. W-L counts the named player’s games on this pick in the past year. Net points subtract our comfort loss from theirs.'),
     h('div.head', null, h('h2', null, `How ${state.them} drafts deeper in`)),
     h('div.shifts', null, shifts.map((b) => h('div', null,
       h('h3', null, b.label), h('p.note', null, b.games ? `${b.wins}-${b.games - b.wins}, ${b.unique} different champions` : 'no games'),
@@ -378,9 +378,18 @@ async function copyBrief() {
 }
 
 // ---------- dialogs ----------
-function showEvidence(s, player, role, champion) {
-  const log = (s.m.log.get(`${player}|${role}`) ?? []).filter(g => g.champion === champion).reverse();
-  const recent = log.filter(g=>dayNumber(g.date) >= dayNumber(s.date)-365);
+function showEvidence(s, player, role, champion, side = 'them') {
+  const log = s.m.appearances(player,role,champion,Infinity,s.date).reverse();
+  const recent = s.m.appearances(player,role,champion,365,s.date).reverse();
+  const since = new Date((dayNumber(s.date)-365)*86400000).toISOString();
+  const inspected = s.analysis?.inspect(champion);
+  const teamRate = side === 'them' ? inspected?.chance : inspected?.ourChance;
+  const playerRate = inspected && !s.locked[side][role] ? s.m.distribution(player,role,{
+    date:s.date,league:s.league,n:s.n,excluded:s.excluded,
+  }).find(d=>d.champion===champion)?.p : null;
+  const rates = playerRate == null ? null : h('p.evidence-rates',null,
+    h('b',null,shortName(player)+' '+pct(playerRate)),' · '+ROLES[role]+' pick chance',
+    h('br'),h('b',null,shortName(state[side])+' '+pct(teamRate)),' · team pick chance across open roles');
   const d = $('evidence');
   const content = h('div',{id:'evidence-window','aria-live':'polite'});
   const period = h('select',{id:'evidence-range',onchange:()=>update()},
@@ -390,15 +399,18 @@ function showEvidence(s, player, role, champion) {
     const wins = rows.filter(g=>g.won).length;
     const summary = rows.length ? `${rows.length} games, ${wins} wins and ${rows.length-wins} losses.` :
       log.length ? `No games in the past year. Choose All prior games for ${log.length} older appearances.` : 'No earlier games on record in this role. The forecast uses role history.';
-    content.replaceChildren(h('p',null,summary),h('p.note',null,'Through the start of this draft on '+day(s.date)+'. '+
-      (period.value==='all' ? 'Records begin in January 2025. ' : '') + (rows.length>40?'Showing the 40 most recent games.':'')),
+    const beginning = period.value === 'year' ? day(since) : 'January 2025';
+    const end = s.replay ? 'Draft cutoff: ' : 'Latest data: ';
+    content.replaceChildren(h('p',null,summary),h('p.note',null,ROLES[role]+' games since '+beginning+'. '+end+day(s.date)+'. '+
+      (rows.length>40?'Showing the 40 most recent games.':'')),
       ...(!rows.length ? [] : [h('table',null,h('thead',null,h('tr',null,h('th',null,'Date'),h('th',null,'Against'),h('th',null,'Event'),h('th.num',null,'Game'),h('th.num',null,'Result'))),
         h('tbody',null,rows.slice(0,40).map(g=>h('tr',null,h('td',null,day(g.date)),h('td',null,shortName(g.against)),h('td',null,g.event),h('td.num',null,g.n),h('td.num',null,g.won?'Won':'Lost'))))) ]));
   }
   d.replaceChildren(h('form',{method:'dialog'},h('button.close',{'aria-label':'Close'},'Close')),
     h('h2',{id:'evidence-title'},`${shortName(player)} on ${champion}`),
-    s.analysis?.inspect(champion) ? h('button',{id:'test-ban',onclick:()=>{ d.close(); tryBan(s,champion); }},'Test a '+champion+' ban') : null,
-    h('label',{for:'evidence-range'},'Match history ',period),content);
+    rates,
+    inspected ? h('button',{id:'test-ban',onclick:()=>{ d.close(); tryBan(s,champion); }},'Test banning '+champion) : null,
+    h('label',{for:'evidence-range'},'Match history '),period,content);
   update(); d.showModal(); d.scrollTop=0;
 }
 function showMethod() {

@@ -110,11 +110,18 @@ export class PoolModel {
     return sum;
   }
 
-  /** Raw record behind a claim, so the UI can always show sample sizes. */
-  record(player, role, champion = null, sinceDays = 365, asOf = this.latest) {
-    if (!asOf) return { games: 0, wins: 0 };
+  /** The board and the evidence list must use exactly the same games. The caller
+   * has already stopped ingestion before the current replay timestamp. */
+  appearances(player, role, champion = null, sinceDays = 365, asOf = this.latest) {
+    if (!asOf) return [];
     const from = dayNumber(asOf) - sinceDays;
-    const games = (this.log.get(`${player}|${role}`) ?? []).filter((g) => (!champion || g.champion === champion) && dayNumber(g.date) >= from);
+    const log = this.log.get(`${player}|${role}`) ?? [];
+    return log.filter(g => (!champion || g.champion === champion) &&
+      dayNumber(g.date) >= from && g.date.slice(0,asOf.length) <= asOf);
+  }
+
+  record(player, role, champion = null, sinceDays = 365, asOf = this.latest) {
+    const games = this.appearances(player,role,champion,sinceDays,asOf);
     return { games: games.length, wins: games.filter((g) => g.won).length };
   }
 }
