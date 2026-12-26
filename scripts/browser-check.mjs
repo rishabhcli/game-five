@@ -40,6 +40,18 @@ try {
   await page.locator('#reveal').click();
   assert.match(await page.locator('#decision').innerText(), /4 of 5/);
   await page.locator('#rewind').click();
+  await page.setViewportSize({width:1280,height:720});
+  const focusIs = async id => assert.equal(await page.evaluate(()=>document.activeElement.id),id);
+  await page.locator('#skip').focus(); await page.keyboard.press('Enter'); await focusIs('bans');
+  await page.locator('#pool-them').focus(); await page.keyboard.press('ArrowRight'); await focusIs('pool-us');
+  await page.keyboard.press('Home'); await focusIs('pool-them');
+  await page.locator('#step').focus(); await page.keyboard.press('ArrowRight'); await focusIs('step');
+  assert.match(page.url(),/step=1$/); await page.keyboard.press('ArrowLeft');
+  await page.locator('#tab-replay').focus(); await page.keyboard.press('End'); await focusIs('tab-plan');
+  await page.keyboard.press('Home'); await focusIs('tab-replay');
+  await page.locator('.trade .link').click(); await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.trade .link').evaluate(el=>el===document.activeElement),true);
+  console.log('Tab keys, slider, skip link, dialog focus OK');
   const assertBoard = async () => {
     assert.equal(new URL(page.url()).origin,new URL(origin).origin);
     assert.equal(await page.title(),'Game Five: fearless draft planner');
