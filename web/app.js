@@ -1,8 +1,10 @@
 import { unpack, shortName, ROLES } from './engine/dataset.js';
+import { seriesIndex } from './engine/series.js';
 import { PoolModel } from './engine/pool-model.js';
 import { WEIGHTS } from './engine/opening.js';
-import { COMFORT, banBoard, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
-import { alternative, grade } from './engine/decision.js';
+import { COMFORT, banBoard, evaluateBans, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
+import { alternative, grade, mostContested, outcome } from './engine/decision.js';
+import { showComparison, comparisonBrief } from './compare.js';
 import { draftBrief } from './engine/brief.js';
 import { banStudy } from './ban-study.js';
 import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot, resolveEntry, bounded } from './engine/board.js';
@@ -32,24 +34,15 @@ const DEFAULT_SERIES = { us: 'Cloud9', them: 'Karmine Corp', date: '2026-10-15' 
 let games = [];
 let backtest = null;
 let showBanStudy;
-let teams = [];
+let catalog;
 const savedModes = new Map();
 const state = { mode: 'replay', us: 'Cloud9', them: 'Karmine Corp', seriesId: null, game: 0, step: 0, view: 'them', bestOf: 5, plan: [], entry: null };
 let model = null;
 let modelKey = '';
 let ingested = 0;
 
-const inSeries = () => games.filter((g) => g.series === state.seriesId).sort((a, b) => a.n - b.n);
-const seriesOf = (team) => {
-  const out = new Map();
-  for (const g of games) if (g.fearless && g.date >= REPLAY_FROM && (g.first.team === team || g.second.team === team)) {
-    const them = g.first.team === team ? g.second.team : g.first.team;
-    const s = out.get(g.series) ?? { id: g.series, date: g.date, them, event: g.event, us: 0, opp: 0 };
-    g.winner === team ? s.us++ : s.opp++;
-    out.set(g.series, s);
-  }
-  return [...out.values()].filter((s) => s.us + s.opp >= 2).reverse();
-};
+const inSeries = () => catalog.records.get(state.seriesId);
+const seriesOf = team => catalog.teams.get(team) ?? [];
 
 /** Builds the model from every game before the cut-off, so a replay never sees its own future. */
 function modelAt(cut) {
@@ -140,7 +133,7 @@ function replayControls(s) {
     h('input', { type: 'range', min: 0, max: SEQUENCE.length, value: state.step, id: 'step', 'aria-label': 'Draft step', 'aria-valuetext': stepLabel(state.step), oninput:e=>e.target.setAttribute('aria-valuetext',stepLabel(+e.target.value)), onchange: (e) => { state.step = Number(e.target.value); render({ keepFocus: 'step' }); } }),
     h('div.buttons', null,
       h('button', { id: 'step-back', onclick: () => go(state.step - 1, 'step-back'), disabled: state.step === 0, 'aria-label': 'Previous draft step' }, 'Back'),
-      h('button', { id: 'next-step', onclick: () => (state.step >= SEQUENCE.length && !last ? (state.game++, state.step = 0, render({ keepFocus: 'next-step' })) : go(state.step + 1, 'next-step')), disabled: last && state.step >= SEQUENCE.length },
+      h('button', { id: 'next-step', onclick: () => (state.step >= SEQUENCE.length && !last ? (state.game++, state.step = 0, state.compare=null, render({ keepFocus: 'next-step' })) : go(state.step + 1, 'next-step')), disabled: last && state.step >= SEQUENCE.length },
         state.step >= SEQUENCE.length && !last ? `Go to game ${state.game + 2}` : 'Next step'),
       h('button', { id: 'step-end', onclick: () => go(SEQUENCE.length, 'next-step'), disabled: state.step >= SEQUENCE.length }, 'Show result')),
     state.step >= SEQUENCE.length ? h('p.result', null, `${s.current.winner === 'us' ? state.us : state.them} won game ${s.n}.`) : null);
@@ -174,7 +167,7 @@ function entryControls(s) {
     if (state.game < state.plan.length - 1) return render();
     const wins = state.plan.reduce((a, g) => { if (g.winner) a[g.winner]++; return a; }, { us: 0, them: 0 });
     if (Math.max(wins.us, wins.them) * 2 > state.bestOf || state.plan.length >= state.bestOf) return render();
-    state.plan.push(emptyGame(!s.current.usFirst)); state.game = state.plan.length - 1; render({ keepFocus: 'entry' });
+    state.plan.push(emptyGame(!s.current.usFirst)); state.game = state.plan.length - 1; state.compare=null; render({ keepFocus: 'entry' });
   };
   const started = [s.current.us, s.current.them].some((t) => [...t.bans, ...t.picks].some((c) => c !== null));
   const whose = slot && (slot.side === 'us' ? state.us : state.them);
@@ -247,8 +240,33 @@ function pools(s) {
 function rankBans(s) {
   s.bansDone = (s.replay ? state.step : nextSlot(s.current)?.index ?? SEQUENCE.length) >= 16;
   if (s.bansDone) return [];
-  const openThem = s.them.filter((_, r) => !s.locked.them[r]);
-  return openThem.length ? banBoard(s.m, s.them, s.us, { date: s.date, league: s.league, n: s.n, excluded: s.excluded }, { limit: 40, lockedThem: s.locked.them, lockedUs: s.locked.us, comfort: s.replay ? COMFORT.replay : COMFORT.plan }).slice(0, 8) : [];
+  s.analysis = evaluateBans(s.m,s.them,s.us,{date:s.date,league:s.league,n:s.n,excluded:s.excluded},
+    {limit:8,lockedThem:s.locked.them,lockedUs:s.locked.us,comfort:s.replay ? COMFORT.replay : COMFORT.plan});
+  s.contested = mostContested(s.m,s.excluded);
+  return s.analysis.board;
+}
+
+function compareBans(s,primary) {
+  showComparison(h,$('ban-compare'),{analysis:s.analysis,primary,contested:s.contested,
+    theirs:shortName(state.them),ours:shortName(state.us),pinned:state.pair,study:showBanStudy,
+    firstPick:picksOf(s.current).length ? null : shortName(s.current.usFirst ? state.us : state.them),
+    onPin:pair=>{
+      state.pair=pair;
+      const button=$('compare-open');
+      button.textContent=pair ? 'Edit brief comparison' : 'Compare bans';
+      button.focus({preventScroll:true});
+      $('status').textContent=pair ? 'Comparison added to Copy brief and Print sheet for this draft step.' : 'Comparison removed.';
+    }});
+}
+
+function revealedCalls(s,ctx) {
+  const excluded = new Set(s.used.keys());
+  const first = banBoard(s.m,s.them,s.us,{...ctx,excluded},{limit:1})[0]?.champion;
+  const contested = mostContested(s.m,excluded);
+  const result = c=>outcome(s.current,c,shortName(state.us),shortName(state.them));
+  if (!first || !contested) return null;
+  return h('p.trade',{id:'ban-result'},first === contested ? 'Both calls: '+result(first)+'.' :
+    'Comfort: '+result(first)+'. Most contested: '+result(contested)+'.');
 }
 
 function decision(s) {
@@ -262,7 +280,7 @@ function decision(s) {
     const opening = lineupForecast(s.m,s.them,{ ...ctx, excluded:new Set(s.used.keys()) });
     const {hits,rows} = grade(opening, s.locked.them);
     return panel(h('div.call',null,h('h2',null,`${hits} of 5 ${shortName(state.them)} picks made the opening top five`),
-      h('p.ranks',null,rows.map(r => h(`span${r.hit ? '' : '.miss'}`, null, r.champion,' ',h('b',null,r.rank ? `#${r.rank}` : 'unseen'))))),
+      h('p.ranks',null,rows.map(r => h(`span${r.hit ? '' : '.miss'}`, null, r.champion,' ',h('b',null,r.rank ? `#${r.rank}` : 'unseen')))),revealedCalls(s,ctx)),
       h('button.accent',{id:'rewind',onclick:()=>{state.step=0;render({keepFocus:'reveal'});}},'Replay draft'));
   }
   const target = s.boardRows.find(b => b.champion === state.compare) ?? s.boardRows[0];
@@ -278,7 +296,8 @@ function decision(s) {
     s.boardRows.map(b=>h('option',{value:b.champion,selected:b.champion===champion},b.champion)));
   const sample = record.games ? `${record.wins}W ${record.games-record.wins}L in the past year` : 'No games in the past year';
   return panel(h('div.call',null,
-    h('div.whatif',null,h('label',{for:'compare'},'What if we ban'),choice,h('span',null,'?')),
+    h('div.whatif',null,h('label',{for:'compare'},'What if we ban'),choice,h('span',null,'?'),
+      s.boardRows.length>1 ? h('button',{id:'compare-open',onclick:()=>compareBans(s,champion)},state.pair ? 'Edit brief comparison' : 'Compare bans') : null),
     h('p.response',{'aria-live':'polite'},shortName(player), ' · ', ROLES[role], ' · ',
       h('b',null,champion,' ',pct(dist.find(d=>d.champion===champion)?.p ?? 0)), ' now. ',
       alt ? ['After a ban: ',h('b',null,alt.champion,' ',pct(alt.p)),'.'] : 'No alternative on record.'),
@@ -309,12 +328,14 @@ function bans(s) {
 function briefText() {
   const s = situation();
   const context = { date: s.date, league: s.league, n: s.n, excluded: s.excluded };
-  return draftBrief({
+  const brief = draftBrief({
     us: state.us, them: state.them, n: s.n, bestOf: s.bestOf, date: s.date, used: s.used,
     forecast: remaining(s,true),
     likely: lineupForecast(s.m, s.them, context),
     bans: rankBans(s).slice(0,5), locks:s.locked.them, bansDone:s.bansDone,
   });
+  const extra = state.pair && s.analysis ? comparisonBrief(s.analysis,state.pair) : [];
+  return [brief,...extra].join('\n');
 }
 async function copyBrief() {
   const button = $('copy');
@@ -370,7 +391,7 @@ function showMethod() {
 // ---------- setup and render ----------
 function setup() {
   const select = (label, value, options, onchange) => h('label', null, h('span', null, label), h('select', { id:'setting-'+label.replaceAll(' ','-'), onchange: (e) => { const id=e.target.id; onchange(e.target.value); $(id)?.focus({preventScroll:true}); } }, options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))));
-  const teamOptions = teams.map((t) => [t, t.replace(/\s*\(.*\)$/, '')]);
+  const teamOptions = catalog[state.mode].map((t) => [t, t.replace(/\s*\(.*\)$/, '')]);
   const box = $('setup');
   if (state.mode === 'replay') {
     const list = seriesOf(state.us);
@@ -387,7 +408,7 @@ function setup() {
     }
   }
 }
-function pickSeries(s) { if (!s) return; state.compare = null; state.seriesId = s.id; state.them = s.them; state.game = Math.min(state.game, s.us + s.opp - 1); state.step = 0; }
+function pickSeries(s) { if (!s) return; state.compare = null; state.seriesId = s.id; state.them = s.them; state.game = Math.min(state.game, catalog.records.get(s.id).length - 1); state.step = 0; }
 function resetPlan() { state.compare = null; state.plan = [emptyGame(true)]; state.game = 0; }
 
 function jumpBar() {
@@ -418,6 +439,9 @@ function render({ keepFocus } = {}) {
   for (const b of document.querySelectorAll('.bar .tabs button')) b.setAttribute('aria-selected', b.dataset.mode === state.mode ? 'true' : 'false');
   setup();
   const s = situation();
+  // Keep comparisons through pool-tab changes, never across a new board position.
+  const position = JSON.stringify([state.mode,state.us,state.them,state.seriesId,state.game,state.step,s.current]);
+  if (state.position !== position) { state.pair=null; state.position=position; }
   s.boardRows = rankBans(s);
   $('app').replaceChildren(decision(s), jumpBar(), seriesLog(s), pools(s), bans(s));
   for (const el of $('app').querySelectorAll('section')) { el.id = el.className; el.tabIndex = -1; }
@@ -447,22 +471,21 @@ async function start() {
   $('freshness').textContent = games.length.toLocaleString('en-US')+' drafts · Last match '+day(games.at(-1).date)+(data.fetched ? ' · Source checked '+day(data.fetched) : '');
   backtest = bt;
   showBanStudy = banStudy(h, $('ban-test'), () => fetchData('ban-check'), games.at(-1).date.slice(0,10));
-  const counts = new Map();
-  for (const g of games) if (g.date >= '2026-06-01') for (const t of [g.first.team, g.second.team]) counts.set(t, (counts.get(t) ?? 0) + 1);
-  teams = [...counts].filter(([, n]) => n >= 10).map(([t]) => t).sort((a, b) => a.localeCompare(b));
-  teams = teams.filter(team=>seriesOf(team).length);
-  if (teams.length < 2) throw new Error('No matchups');
-  if (!teams.includes(state.us)) state.us=teams[0];
+  catalog = seriesIndex(games, REPLAY_FROM);
   const q = new URLSearchParams(location.hash.slice(1));
+  state.mode = q.get('plan') ? 'plan' : 'replay';
+  const teams = catalog[state.mode];
+  if (catalog.plan.length < 2 || teams.length < 2) throw new Error('No matchups');
+  if (!teams.includes(state.us)) state.us=teams[0];
   if (teams.includes(q.get('us'))) state.us = q.get('us');
-  if (q.get('plan')) { state.mode = 'plan'; if (teams.includes(q.get('them'))) state.them = q.get('them'); }
+  if (state.mode === 'plan' && teams.includes(q.get('them'))) state.them = q.get('them');
   const list = seriesOf(state.us);
   const chosen = list.find((s) => s.id === q.get('series')) ?? list.find((s) => s.them === DEFAULT_SERIES.them && s.date.startsWith(DEFAULT_SERIES.date)) ?? list[0];
   const keep = state.them;
   state.game = bounded(q.get('game'), 5, 1, 5) - 1;
   pickSeries(chosen);
   if (state.mode === 'plan') {
-    state.them = keep !== state.us && teams.includes(keep) ? keep : chosen.them;
+    state.them = keep !== state.us && teams.includes(keep) ? keep : teams.find(t=>t!==state.us);
     state.bestOf = q.get('bo') === '3' ? 3 : 5; resetPlan();
   } else state.step = bounded(q.get('step'),0,0,SEQUENCE.length);
   for (const b of document.querySelectorAll('.bar .tabs button')) b.addEventListener('click', () => {
@@ -472,7 +495,11 @@ async function start() {
     if (saved) Object.assign(state,saved);
     else {
       state.mode = b.dataset.mode; state.step=0; state.view='them';
-      if (state.mode==='plan') resetPlan();
+      if (state.mode==='plan') {
+        if (!catalog.plan.includes(state.us)) state.us = catalog.plan.includes(DEFAULT_SERIES.us) ? DEFAULT_SERIES.us : catalog.plan[0];
+        if (state.us === state.them || !catalog.plan.includes(state.them)) state.them=catalog.plan.find(t=>t!==state.us);
+        resetPlan();
+      }
       else { const list=seriesOf(state.us); pickSeries(list.find(s=>s.them===state.them) ?? list[0]); }
     }
     render();

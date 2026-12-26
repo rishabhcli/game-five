@@ -29,7 +29,7 @@ export function lineupForecast(model, roster, context) {
  * Ranks bans by what they take from the opponent, minus what they take from us, since a banned champion is gone for both.
  * `cost` is in points of win rate and only covers comfort. It says nothing about how strong the champion is this patch.
  */
-export function banBoard(model, theirs, ours, context, { limit = 12, lockedThem = [], lockedUs = [], comfort = COMFORT.replay } = {}) {
+export function evaluateBans(model, theirs, ours, context, { limit = 12, lockedThem = [], lockedUs = [], comfort = COMFORT.replay } = {}) {
   // A player who has already picked can no longer lose anything to a ban.
   const settle = (lineup, locked) => lineup.map((l) => (locked[l.role] ? { ...l, dist: [] } : l));
   const them = settle(lineupForecast(model, theirs, context), lockedThem);
@@ -38,18 +38,39 @@ export function banBoard(model, theirs, ours, context, { limit = 12, lockedThem 
   const drop = (lineup, champion) => mean(lineup.map(({dist}) => comfortDrop(dist,champion,baseline.get(dist))));
   const pickedBy = (lineup, champion) => 1 - lineup.reduce((q, { dist }) => q * (1 - (dist.find((d) => d.champion === champion)?.p ?? 0)), 1);
   const names = new Set(them.flatMap(({ dist }) => dist.slice(0, 10).map((d) => d.champion)));
-  const rows = [...names].map((champion) => {
-    const holder = them.map((l) => ({ ...l, hit: l.dist.find((d) => d.champion === champion) })).sort((a, b) => (b.hit?.p ?? 0) - (a.hit?.p ?? 0))[0];
+  const holder = (lineup, champion) => {
+    let best = null;
+    for (const line of lineup) {
+      const hit = line.dist.find(d => d.champion === champion);
+      if (hit && (!best || hit.p > best.p)) best = { ...line, p:hit.p };
+    }
+    return best;
+  };
+  const score = (champion, target) => {
     const theirDrop = toPoints(comfort * drop(them, champion));
     const ourDrop = toPoints(comfort * drop(us, champion));
     return {
-      champion, player: holder.player, role: holder.role,
-      chance: pickedBy(them, champion), ourChance: pickedBy(us, champion),
-      theirDrop, ourDrop, cost: theirDrop - ourDrop,
-      record: model.record(holder.player, holder.role, champion, 365, context.date),
+      champion, player:target?.player, role:target?.role,
+      chance:pickedBy(them,champion), ourChance:pickedBy(us,champion),
+      theirDrop, ourDrop, cost:theirDrop-ourDrop,
+      record:target ? model.record(target.player,target.role,champion,365,context.date) : null,
     };
-  });
-  return rows.sort((a, b) => b.cost - a.cost || b.chance - a.chance).slice(0, limit);
+  };
+  // A coach can inspect a legal choice outside the model's shortlist. It never changes the ranking.
+  const inspect = champion => {
+    if (!champion || context.excluded?.has(champion)) return null;
+    const target = holder(them,champion), own = holder(us,champion);
+    if (!target && !own) return null;
+    return { ...score(champion,target), target, own };
+  };
+  const rows = [...names].map(champion => score(champion,holder(them,champion)));
+  const board = rows.sort((a,b) => b.cost - a.cost || b.chance - a.chance).slice(0,limit);
+  const options = () => [...new Set([...them,...us].flatMap(l=>l.dist.map(d=>d.champion)))].sort();
+  return { board, inspect, options };
+}
+
+export function banBoard(...args) {
+  return evaluateBans(...args).board;
 }
 
 /** Small seeded generator, so the same board always gives the same forecast. */

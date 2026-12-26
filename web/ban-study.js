@@ -31,9 +31,9 @@ function studyResults(h,t) {
       h('thead',null,h('tr',null,h('th',{scope:'col'},'Picked by'),h('th.num',{scope:'col'},'Game Five'),h('th.num',{scope:'col'},'Most contested'))),
       h('tbody',null,tr('Opponent',b,c),tr('Our side',d.boardUs,d.contestedUs),tr('Neither',d.n-b-d.boardUs,d.n-c-d.contestedUs))),
     h('p',null,`The opponent took only Game Five’s target ${d.boardOnly} times, only the most contested target ${d.contestedOnly} times, both ${d.both} times and neither ${d.neither} times.`),
-    h('p',null,'Opponent pick rate, Game Five minus most contested: ',h('b',null,signed(d.gap)+' percentage points'),` (95% interval: ${interval(d.ci95)}).`),
+    h('p',null,'Opponent pick rate, Game Five minus most contested: ',h('b',null,signed((b-c)/d.n)+' percentage points'),` (95% interval: ${interval(d.ci95)}).`),
     h('details',null,h('summary',null,'What if we count our own picks too?'),
-      h('p',null,'Count +1 if the opponent used the target, −1 if our side used it, and 0 otherwise. Game Five scored ',h('b',null,b-d.boardUs),` versus ${c-d.contestedUs}. The difference per 100 views was ${signed(d.netGap)} (95% interval: ${interval(d.netCi95)}). This assumes both teams value the pick equally.`)),
+      h('p',null,'Count +1 if the opponent used the target, −1 if our side used it, and 0 otherwise. Game Five scored ',h('b',null,b-d.boardUs),` versus ${c-d.contestedUs}. The difference per 100 views was ${signed((b-d.boardUs-c+d.contestedUs)/d.n)} (95% interval: ${interval(d.netCi95)}). This assumes both teams value the pick equally.`)),
     h('p.note',null,`Of ${count(t.views)} views, both calls stayed open in ${count(t.shared.n)}. The rules agreed in ${count(t.agreeOpen)} of those. Each game has two team views. Intervals resample whole series 2,000 times.`),
     h('p.limit',null,'Coaches chose which champions to leave open. These counts cannot tell us if a ban would change the winner.'),
   ];

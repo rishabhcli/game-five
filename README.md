@@ -6,9 +6,11 @@ In a fearless series a champion picked by either team is gone for both teams unt
 
 ## What a coach does with it
 
-**Replay a series.** Pick any fearless series from 2026 and step through each draft one ban or pick at a time. The forecast only uses games played before that draft. The app opens on game 5 of Cloud9 against Karmine Corp from the Worlds 2026 Play-In.
+**Replay a series.** Pick either side of any of the 1,021 complete multi-game series from 2026 and step through each draft one ban or pick at a time. The forecast only uses games played before that draft. The app opens on game 5 of Cloud9 against Karmine Corp from the Worlds 2026 Play-In.
 
-**Plan a series.** Choose the opponent, type bans and picks as they happen, and mark who won. Champions used earlier in the series are refused, with the game that used them. The pools, forecasts and ban list update after every entry.
+**Plan a series.** Choose from 59 teams with at least ten games since June 2026, type bans and picks as they happen, and mark who won. Champions used earlier in the series are refused, with the game that used them. The pools, forecasts and ban list update after every entry.
+
+**Compare bans.** The first choice is the board's leading comfort target. The second is usually the most contested champion still open. Change either to compare other champions. For example, an Ambessa ban puts K'Sante first for both top laners, but Karmine Corp has first pick. Add a pair to the brief for this step. Reveal picks shows what happened to the two original calls.
 
 For each opposing player the screen shows:
 

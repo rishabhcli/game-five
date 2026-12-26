@@ -168,3 +168,22 @@ test('constant-space comfort calculation agrees with explicit redistribution', a
   assert.equal(comfortDrop(dist,'unseen'),0);
   assert.equal(comfortDrop([{champion:'A',p:1,own:2}],'A'),Math.log1p(2));
 });
+
+test('inspection reuses the same scores, omits locked roles, and never adds a choice to the shortlist', async () => {
+  const {evaluateBans} = await import('../web/engine/planner.js');
+  const model=trainedModel();
+  const ctx={date:'2025-01-03',league:'League',n:1,excluded:new Set(['Gwen'])};
+  const {board,inspect,options}=evaluateBans(model,BLUE_PLAYERS,RED_PLAYERS,ctx,{limit:1,lockedThem:['Aatrox'],lockedUs:[null,'Vi']});
+  const initial=structuredClone(board);
+  assert.equal(inspect('Gwen'),null); assert.equal(inspect('unknown'),null);
+  assert.equal(options().includes('Gwen'),false);
+  assert.equal(inspect('Aatrox').target,null);
+  assert.equal(inspect('Vi').own,null);
+  for (const name of options()) {
+    const b=inspect(name); assert.ok(b.own || b.target);
+    assert.ok(b.own?.role!==1 && b.target?.role!==0);
+    assert.equal(b.cost,b.theirDrop-b.ourDrop);
+  }
+  const {target,own,...rest}=inspect(board[0].champion);
+  assert.deepEqual(rest,board[0]); assert.deepEqual(board,initial);
+});

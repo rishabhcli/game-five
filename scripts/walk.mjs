@@ -14,8 +14,4 @@ export function walk(games, model, until, predict) {
   }
 }
 
-export function completeSeries(games) {
-  return new Set([...Map.groupBy(games, g => g.series)].filter(([, series]) =>
-    series.length >= 2 && series.length <= 5 && series.every((g, i) => g.fearless && g.n === i + 1)
-  ).map(([key]) => key));
-}
+export { completeSeries } from '../web/engine/series.js';

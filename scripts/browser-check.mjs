@@ -38,12 +38,31 @@ try {
     await study.locator('#study-result').waitFor({timeout:8000});
     assert.match(await study.innerText(),/650 team views in 343 series/);
     assert.match(await study.innerText(),/191 .29.4%.*221 .34.0%/);
+    assert.match(await study.innerText(),/-4.62 percentage points/);
     await fits(); await study.locator('summary').click();
     assert.match(await study.innerText(),/90 versus -9/);
     await study.locator('#study-depth').selectOption('games 3-5');
     assert.match(await study.innerText(),/156 team views in 105 series/);
     await fits(); await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(()=>document.activeElement.id),'open-study');
+    await page.locator('#compare-open').click();
+    const compare = page.locator('#ban-compare');
+    assert.equal(await page.locator('#option-0').inputValue(),'Ambessa');
+    assert.equal(await page.locator('#option-1').inputValue(),'Nocturne');
+    assert.match(await compare.innerText(),/Most contested/);
+    assert.match(await compare.innerText(),/K'Sante 13%/);
+    assert.match(await compare.innerText(),/-0.14/);
+    assert.match(await compare.innerText(),/K'Sante leads for both players if Ambessa is banned. Karmine Corp has first pick/);
+    assert.equal(await page.locator('#option-1 option[value=Ambessa]').isDisabled(),true);
+    await fits();
+    await page.locator('#option-1').selectOption('Pantheon');
+    assert.match(await compare.innerText(),/Skarner 17%/);
+    await fits();
+    await compare.locator('.study-link').click(); await page.locator('#study-result').waitFor();
+    await page.keyboard.press('Escape'); assert.ok(await compare.isVisible());
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'compare-open');
+    assert.equal(await page.locator('#ban-result').count(),0);
     await page.locator('.trade .link').click();
     assert.match(await page.locator('#evidence').innerText(), /Canna on Ambessa/);
     await fits(); await page.keyboard.press('Escape');
@@ -55,7 +74,15 @@ try {
     }
     console.log(width, 'OK');
   }
+  await page.locator('#compare-open').click();
+  await page.locator('#pin-pair').click();
+  await page.locator('#pool-us').click();
+  const sheet = () => page.evaluate(()=>{ window.dispatchEvent(new Event('beforeprint')); return document.querySelector('#sheet').textContent; });
+  assert.match(await sheet(), /Nocturne: 7% \/ 12%/);
+  await page.locator('#pool-them').click();
   await page.locator('#reveal').click();
+  assert.match(await page.locator('#ban-result').innerText(),/Karmine Corp picked Ambessa.*Karmine Corp banned Nocturne/);
+  assert.doesNotMatch(await sheet(),/Compare bans/);
   assert.match(await page.locator('#decision').innerText(), /4 of 5/);
   await page.locator('#rewind').click();
   await page.setViewportSize({width:1280,height:720});
@@ -112,5 +139,14 @@ try {
   await page.locator('#compare').waitFor({timeout:8000});
   assert.match(page.url(),/game=5&step=0/);
   console.log('Report retry, empty data and invalid link recovery OK');
+  await page.locator('#setting-Our-team').selectOption('BRION');
+  assert.match(await page.locator('#decision').innerText(),/BRION vs DRX/);
+  await page.reload(); await page.locator('#compare').waitFor({timeout:8000});
+  assert.equal(await page.locator('#setting-Our-team').inputValue(),'BRION');
+  await page.locator('#tab-plan').click();
+  assert.notEqual(await page.locator('#setting-Our-team').inputValue(),'BRION');
+  await page.locator('#tab-replay').click();
+  assert.equal(await page.locator('#setting-Our-team').inputValue(),'BRION');
+  console.log('Historical-only team replay, reload and return OK');
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); }
