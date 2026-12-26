@@ -55,3 +55,10 @@ test('opening weights and actual demo agree with the forecast saved by the walk'
   assert.ok(dist.every(d => !excluded.has(d.champion) && Number.isFinite(d.p)));
   assert.ok(Math.abs(dist.reduce((sum,d) => sum+d.p,0)-1)<1e-10);
 });
+
+test('a returning browser cannot pair the new interface with the cached first-generation report', async () => {
+  const app = await readFile(new URL('../web/app.js', import.meta.url),'utf8');
+  const headers = await readFile(new URL('../web/_headers', import.meta.url),'utf8');
+  assert.match(app,/\?schema=2/);
+  assert.match(headers,/must-revalidate/);
+});

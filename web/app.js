@@ -323,7 +323,7 @@ function render({ keepFocus } = {}) {
 }
 
 async function start() {
-  const [data, bt] = await Promise.all(['data/games.json', 'data/backtest.json'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); })));
+  const [data, bt] = await Promise.all(['data/games.json', 'data/backtest.json'].map((u) => fetch(u + '?schema=2', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); })));
   games = unpack(data);
   backtest = bt;
   const counts = new Map();
