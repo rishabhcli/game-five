@@ -234,7 +234,7 @@ function rankBans(s) {
 function decision(s) {
   const head = h('div.matchup', null,
     h('p.kicker', null, `Fearless  /  Game ${s.n}  /  ${s.used.size} champions gone`),
-    h('h2', null, shortName(state.us), h('span.vs',null,' vs '), shortName(state.them)),
+    h('h2', {'aria-label':shortName(state.us)+' versus '+shortName(state.them)}, shortName(state.us), h('span.vs',null,' vs '), shortName(state.them)),
     h('p.note', null, s.replay ? `${s.record.event} · ${day(s.date)}` : `Planning a best of ${s.bestOf} · ${day(s.date)} rosters`));
   const ctx = { date:s.date, league:s.league, n:s.n, excluded:s.excluded };
   const panel = (...children) => h('section.decision',{id:'decision','aria-label':'Draft decision'},head,...children);
@@ -328,6 +328,9 @@ function showMethod() {
     h('p', null, 'Why the older score is higher: the original model reached ' + rate(backtest.allBans.all.top5) + ' when given all bans, including four made after picks started. That test used a wider sample and cannot score the opening board.'),
     h('p', null, 'What a ban is worth: across 5,185 games, picks the player had used recently went with more wins after controlling for team rating and side (coefficient 0.277, standard error 0.088). Replays use the value from 2025 games alone, 0.348. It covers comfort and nothing else, which is why the numbers are fractions of a point.'),
     h('p', null, 'What it cannot see: scrims, solo queue, substitutions, a new patch in its first days, or a pick a team has been hiding.'));
+  for (const row of $('method').querySelectorAll('tbody tr')) {
+    [...row.querySelectorAll('td')].forEach((td,i) => td.dataset.label = i ? 'G'+i : 'All');
+  }
   $('method').showModal();
 }
 
@@ -350,12 +353,18 @@ function setup() {
 function pickSeries(s) { if (!s) return; state.compare = null; state.seriesId = s.id; state.them = s.them; state.game = Math.min(state.game, s.us + s.opp - 1); state.step = 0; }
 function resetPlan() { state.compare = null; state.plan = [emptyGame(true)]; state.game = 0; }
 
+function jumpBar() {
+  return h('nav.jump', { 'aria-label':'Draft sections' },
+    [['decision','Overview'],['log','Series'],['pools','Pools'],['bans','Bans']].map(([id,label]) =>
+      h('button',{ onclick:()=>{ const el=$(id); el.focus({preventScroll:true}); el.scrollIntoView({block:'start'}); } },label)));
+}
 function render({ keepFocus } = {}) {
   for (const b of document.querySelectorAll('.bar .tabs button')) b.setAttribute('aria-selected', b.dataset.mode === state.mode ? 'true' : 'false');
   setup();
   const s = situation();
   s.boardRows = rankBans(s);
-  $('app').replaceChildren(decision(s), seriesLog(s), pools(s), bans(s));
+  $('app').replaceChildren(decision(s), jumpBar(), seriesLog(s), pools(s), bans(s));
+  for (const el of $('app').querySelectorAll('section')) { el.id = el.className; el.tabIndex = -1; }
   if (keepFocus) ($(keepFocus)?.disabled ? $('step-back') : $(keepFocus))?.focus();
   $('status').textContent = statusLine(s);
   const q = state.mode === 'replay' ? { us: state.us, series: state.seriesId, game: s.n, step: state.step } : { plan: 1, us: state.us, them: state.them };
@@ -383,6 +392,11 @@ async function start() {
     state.mode = b.dataset.mode;
     if (state.mode === 'plan') { if (!state.plan.length) resetPlan(); state.game = state.plan.length - 1; } else { pickSeries(seriesOf(state.us)[0]); }
     render();
+  });
+  $('toggle-setup').addEventListener('click', () => {
+    const show = $('toggle-setup').getAttribute('aria-expanded') !== 'true';
+    $('toggle-setup').setAttribute('aria-expanded',String(show));
+    $('toggle-setup').textContent = show ? 'Close settings' : 'Match settings';
   });
   $('copy').addEventListener('click', copyBrief);
   $('print').addEventListener('click', () => window.print());
