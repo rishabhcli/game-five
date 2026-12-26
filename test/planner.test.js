@@ -145,3 +145,26 @@ test('draftShifts counts only fearless games for the team in the half-open date 
   ]);
   assert.equal(shifts[0].unique, 10);
 });
+test('a current lock is certain and gone for every later draw, including our picks', () => {
+  const model = trainedModel();
+  const result = seriesForecast(model,BLUE_PLAYERS,RED_PLAYERS,{
+    from:1,bestOf:3,date:'2025-01-03',league:'League',used:[],
+    locks:[['Aatrox'],['Gwen']],
+  },{runs:20});
+  assert.deepEqual(result[0].games[0].picks,[{champion:'Aatrox',p:1}]);
+  for (const p of result) for (const g of p.games.slice(1)) {
+    assert.ok(g.picks.every(x => !['Aatrox','Gwen'].includes(x.champion)));
+  }
+});
+
+test('constant-space comfort calculation agrees with explicit redistribution', async () => {
+  const {comfortDrop} = await import('../web/engine/planner.js');
+  const dist = [{champion:'A',p:.6,own:4},{champion:'B',p:.3,own:2},{champion:'C',p:.1,own:0}];
+  const avg = rows => rows.reduce((s,d)=>s+d.p*Math.log1p(d.own),0);
+  for (const cut of dist) {
+    const rescaled = dist.filter(d=>d!==cut).map(d=>({...d,p:d.p/(1-cut.p)}));
+    assert.ok(Math.abs(comfortDrop(dist,cut.champion)-(avg(dist)-avg(rescaled))) < 1e-12);
+  }
+  assert.equal(comfortDrop(dist,'unseen'),0);
+  assert.equal(comfortDrop([{champion:'A',p:1,own:2}],'A'),Math.log1p(2));
+});

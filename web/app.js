@@ -34,6 +34,7 @@ let teams = [];
 const state = { mode: 'replay', us: 'Cloud9', them: 'Karmine Corp', seriesId: null, game: 0, step: 0, view: 'them', bestOf: 5, plan: [], entry: null };
 let model = null;
 let modelKey = '';
+let ingested = 0;
 
 const inSeries = () => games.filter((g) => g.series === state.seriesId).sort((a, b) => a.n - b.n);
 const seriesOf = (team) => {
@@ -50,8 +51,11 @@ const seriesOf = (team) => {
 /** Builds the model from every game before the cut-off, so a replay never sees its own future. */
 function modelAt(cut) {
   if (modelKey === cut) return model;
-  model = new PoolModel(WEIGHTS);
-  for (const g of games) { if (g.date >= cut) break; model.ingest(g); }
+  if (!model || cut < modelKey) {
+    model = new PoolModel(WEIGHTS);
+    ingested = 0;
+  }
+  while (ingested < games.length && games[ingested].date < cut) model.ingest(games[ingested++]);
   modelKey = cut;
   return model;
 }
@@ -196,13 +200,23 @@ function poolStrip(s, player, role) {
   }), rest > 0.02 ? h('span.cell.rest', { style: { '--w': rest.toFixed(3) } }, h('span.name', null, 'other'), h('span.tag', null, pct(rest))) : null);
 }
 
+function remaining(s, theirs) {
+  const roster = theirs ? s.them : s.us;
+  // The last game has no future draws. Its opening pool is known exactly.
+  if (s.n >= s.bestOf) return roster.map((player,role) => {
+    const used = s.m.shareOn(player,role,s.used.keys());
+    return {player,role,games:[{n:s.n,left:used === null ? null : 1-used}]};
+  });
+  const locks = theirs ? [s.locked.them,s.locked.us] : [s.locked.us,s.locked.them];
+  return seriesForecast(s.m, roster, theirs ? s.us : s.them, { date:s.date, league:s.league, from:s.n, bestOf:s.bestOf, used:[...s.used.keys()], bans:s.bans, locks });
+}
 function pools(s) {
   const theirs = state.view === 'them';
   const roster = theirs ? s.them : s.us;
   const locked = theirs ? s.locked.them : s.locked.us;
-  const forecast = seriesForecast(s.m, roster, theirs ? s.us : s.them, { date: s.date, league: s.league, from: s.n, bestOf: s.bestOf, used: [...s.used.keys()], bans: s.bans });
+  const forecast = remaining(s, theirs);
   const live = lineupForecast(s.m, roster, { date: s.date, league: s.league, n: s.n, excluded: s.excluded });
-  const before = lineupForecast(s.m, roster, { date: s.date, league: s.league, n: s.n, excluded: new Set(s.used.keys()) });
+  const before = locked.some(Boolean) && lineupForecast(s.m, roster, { date: s.date, league: s.league, n: s.n, excluded: new Set(s.used.keys()) });
   return h('section.pools', { 'aria-label': 'Champion pools' },
     h('div.head', null, h('h2', null, 'Champion pools'),
       h('div.tabs.small', { role: 'tablist', 'aria-label': 'Whose pools' }, [['them', state.them], ['us', state.us]].map(([v, label]) =>
@@ -251,7 +265,10 @@ function decision(s) {
   const {champion,player,role,record} = target;
   const dist = s.m.distribution(player,role,ctx);
   const alt = alternative(dist,champion);
-  const choice = h('select', {id:'compare', 'aria-label':'Compare a ban', onchange:e=>{state.compare=e.target.value;render({keepFocus:'compare'});}},
+  const choice = h('select', {id:'compare', 'aria-label':'Compare a ban', onchange:e=>{state.compare=e.target.value;
+    const next = decision(s); next.tabIndex = -1;
+    $('decision').replaceWith(next); $('compare').focus({preventScroll:true});
+    $('status').textContent = next.querySelector('.response').innerText;}},
     s.boardRows.map(b=>h('option',{value:b.champion,selected:b.champion===champion},b.champion)));
   const sample = record.games ? `${record.wins}W ${record.games-record.wins}L in the past year` : 'No games in the past year';
   return panel(h('div.call',null,
@@ -287,7 +304,7 @@ function briefText() {
   const context = { date: s.date, league: s.league, n: s.n, excluded: s.excluded };
   return draftBrief({
     us: state.us, them: state.them, n: s.n, bestOf: s.bestOf, date: s.date, used: s.used,
-    forecast: seriesForecast(s.m, s.them, s.us, { date: s.date, league: s.league, from: s.n, bestOf: s.bestOf, used: [...s.used.keys()], bans: s.bans }),
+    forecast: remaining(s,true),
     likely: lineupForecast(s.m, s.them, context),
     bans: banBoard(s.m, s.them, s.us, context, { limit: 5, lockedThem: s.locked.them, lockedUs: s.locked.us }),
   });

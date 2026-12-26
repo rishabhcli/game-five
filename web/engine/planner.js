@@ -12,11 +12,13 @@ const comfortOf = (own) => Math.log1p(own);
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 const expectedComfort = (dist) => dist.reduce((sum, d) => sum + d.p * comfortOf(d.own), 0);
-const without = (dist, champion) => {
-  const cut = dist.find((d) => d.champion === champion);
-  if (!cut) return dist;
-  return dist.filter((d) => d !== cut).map((d) => ({ ...d, p: d.p / (1 - cut.p) }));
-};
+// Removing one option reweights every remaining option by the same factor.
+export function comfortDrop(dist, champion, expected = expectedComfort(dist)) {
+  const cut = dist.find(d => d.champion === champion);
+  if (!cut) return 0;
+  if (cut.p >= 1) return expected;
+  return cut.p * (comfortOf(cut.own) - expected) / (1 - cut.p);
+}
 
 /** One prediction table per player. `excluded` is everything already used or banned. */
 export function lineupForecast(model, roster, context) {
@@ -32,7 +34,8 @@ export function banBoard(model, theirs, ours, context, { limit = 12, lockedThem 
   const settle = (lineup, locked) => lineup.map((l) => (locked[l.role] ? { ...l, dist: [] } : l));
   const them = settle(lineupForecast(model, theirs, context), lockedThem);
   const us = settle(lineupForecast(model, ours, context), lockedUs);
-  const drop = (lineup, champion) => mean(lineup.map(({ dist }) => expectedComfort(dist) - expectedComfort(without(dist, champion))));
+  const baseline = new Map([...them, ...us].map(({dist}) => [dist, expectedComfort(dist)]));
+  const drop = (lineup, champion) => mean(lineup.map(({dist}) => comfortDrop(dist,champion,baseline.get(dist))));
   const pickedBy = (lineup, champion) => 1 - lineup.reduce((q, { dist }) => q * (1 - (dist.find((d) => d.champion === champion)?.p ?? 0)), 1);
   const names = new Set(them.flatMap(({ dist }) => dist.slice(0, 10).map((d) => d.champion)));
   const rows = [...names].map((champion) => {
@@ -79,10 +82,11 @@ const draw = (dist, rand, taken) => {
  * Returns, for each opposing player and game, what they are likely to be on and how much of their recent pool is left
  * (null when the player has no games on record).
  */
-export function seriesForecast(model, theirs, ours, { date, league, from, bestOf, used, bans = [] }, { runs = 400, seed = 5 } = {}) {
+export function seriesForecast(model, theirs, ours, { date, league, from, bestOf, used, bans = [], locks = [[], []] }, { runs = 400, seed = 5 } = {}) {
   const games = Array.from({ length: bestOf - from + 1 }, (_, i) => from + i);
   const dists = games.map((n) => [theirs, ours].map((roster) => roster.map((player, role) => model.distribution(player, role, { date, league, n, excluded: new Set(used) }))));
   const rand = seeded(seed);
+  const fixed = locks.flat().filter(Boolean);
   const known = theirs.map((player, role) => model.shareOn(player, role, []) !== null);
   const cells = theirs.map(() => games.map(() => ({ left: 0, picks: new Map() })));
   const order = ROLES.map((_, r) => r);
@@ -91,10 +95,14 @@ export function seriesForecast(model, theirs, ours, { date, league, from, bestOf
     games.forEach((n, gi) => {
       theirs.forEach((player, role) => { if (known[role]) cells[role][gi].left += 1 - model.shareOn(player, role, gone); });
       const taken = new Set(gone);
-      if (gi === 0) for (const b of bans) taken.add(b);
+      if (gi === 0) {
+        for (const b of bans) taken.add(b);
+        for (const c of fixed) { taken.add(c); gone.add(c); }
+      }
       for (let i = 4; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
       for (const role of order) for (const team of rand() < 0.5 ? [0, 1] : [1, 0]) {
-        const pick = draw(dists[gi][team][role], rand, taken);
+        const lock = gi === 0 && locks[team][role];
+        const pick = lock ? {champion:lock} : draw(dists[gi][team][role], rand, taken);
         if (!pick) continue;
         taken.add(pick.champion);
         gone.add(pick.champion);
