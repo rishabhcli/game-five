@@ -1,5 +1,6 @@
 // Turns raw Leaguepedia rows into web/data/games.json, a compact draft log the app and the backtest share.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { checkPacked, replaceJSON } from './guard.mjs';
+import { readFile, stat, mkdir } from 'node:fs/promises';
 
 const raw = JSON.parse(await readFile('data/raw/drafts.json', 'utf8'));
 const five = [1, 2, 3, 4, 5];
@@ -57,5 +58,6 @@ const key = (s) => { if (s == null) return -1; if (!index.has(s)) { index.set(s,
 const side = (t) => [key(t.team), t.players.map(key), t.comp.map(key), t.bans.map(key), t.picks.map(key)];
 const packed = games.map((g) => [key(g.series), g.n, g.date, key(g.league), key(g.event), key(g.patch), key(g.blue), key(g.winner), g.fearless ? 1 : 0, side(g.first), side(g.second)]);
 await mkdir('web/data', { recursive: true });
-await writeFile('web/data/games.json', JSON.stringify({ source: 'Leaguepedia (lol.fandom.com), CC BY-SA 3.0', built: new Date().toISOString().slice(0, 10), dict, games: packed }));
+const fetched = (await stat('data/raw/drafts.json')).mtime.toISOString().slice(0,10);
+await replaceJSON('web/data/games.json', { source: 'Leaguepedia (lol.fandom.com), CC BY-SA 3.0', fetched, dict, games: packed }, checkPacked);
 console.log({ raw: raw.length, kept: games.length, dropped, multiGameSeries: { fearless, repeats }, from: games[0].date, to: games.at(-1).date });

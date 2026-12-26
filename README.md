@@ -52,6 +52,8 @@ npm run backtest
 npm run study        # win-rate study and ban check
 ```
 
+The refresh keeps the last complete download if a request fails, a game goes missing or two pages overlap. A custom start date writes to a separate file. Rebuild the packed history and scores together, then check the updated totals before releasing. Run the optional browser checks against a local server with Playwright installed: node scripts/browser-check.mjs. These exercise narrow layouts, all 20 draft actions and interrupted data loads.
+
 ## Layout
 
 - `web/engine/` is the model and the draft rules, shared by the browser and the scripts

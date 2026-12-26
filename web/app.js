@@ -355,6 +355,7 @@ function showMethod() {
     h('p', null, 'Role meta ranks champions by recent picks for that role. It also removes used champions. The model labeled “Forgets the series” keeps them in the running. Only ' + backtest.vsRole[5].series + ' series reached game 5.'),
     h('p', null, 'Why the older score is higher: the original model reached ' + rate(backtest.allBans.all.top5) + ' when given all bans, including four made after picks started. That test used a wider sample and cannot score the opening board.'),
     h('p', null, 'What a ban is worth: across 5,185 games, picks the player had used recently went with more wins after controlling for team rating and side (coefficient 0.277, standard error 0.088). Replays use the value from 2025 games alone, 0.348. It covers comfort and nothing else, which is why the numbers are fractions of a point.'),
+    h('p.note',null,$('freshness').textContent),
     h('p', null, 'What it cannot see: scrims, solo queue, substitutions, a new patch in its first days, or a pick a team has been hiding.'));
   for (const row of $('method').querySelectorAll('tbody tr')) {
     [...row.querySelectorAll('td')].forEach((td,i) => td.dataset.label = i ? 'G'+i : 'All');
@@ -439,6 +440,7 @@ async function start() {
   const [data, bt] = await Promise.all([fetchData('games'), loadReport()]);
   games = unpack(data);
   if (!games.length) throw new Error('empty');
+  $('freshness').textContent = games.length.toLocaleString('en-US')+' drafts · Last match '+day(games.at(-1).date)+(data.fetched ? ' · Source checked '+day(data.fetched) : '');
   backtest = bt;
   const counts = new Map();
   for (const g of games) if (g.date >= '2026-06-01') for (const t of [g.first.team, g.second.team]) counts.set(t, (counts.get(t) ?? 0) + 1);

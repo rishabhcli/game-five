@@ -13,6 +13,7 @@ try {
   await page.evaluate(()=>document.fonts.ready);
   for (const width of [1440,1180,820,390,320]) {
     await page.setViewportSize({width,height:720});
+    assert.match(await page.locator('#freshness').textContent(),/Last match .*Source checked/);
     const fits = async () => {
       const extra = await page.evaluate(()=>{
         const root = document.documentElement;
