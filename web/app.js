@@ -2,6 +2,7 @@ import { unpack, shortName, ROLES } from './engine/dataset.js';
 import { PoolModel } from './engine/pool-model.js';
 import { WEIGHTS } from './engine/opening.js';
 import { COMFORT, banBoard, seriesForecast, draftShifts, lineupForecast } from './engine/planner.js';
+import { alternative, grade } from './engine/decision.js';
 import { draftBrief } from './engine/brief.js';
 import { SEQUENCE, emptyGame, fromHistory, usedBefore, picksOf, bansOf, assignRoles, nextSlot } from './engine/board.js';
 
@@ -83,7 +84,7 @@ function situation() {
   const bans = bansOf(current);
   const excluded = new Set([...used.keys(), ...bans, ...picksOf(current)]);
   const roleShare = (c, r) => m.meta[r].share(c);
-  const locked = replay
+  const locked = replay && state.step === SEQUENCE.length
     ? { them: (record.first.team === state.them ? record.first : record.second).comp.map((c) => (current.them.picks.includes(c) ? c : null)), us: (record.first.team === state.us ? record.first : record.second).comp.map((c) => (current.us.picks.includes(c) ? c : null)) }
     : { them: assignRoles(current.them.picks, roleShare), us: assignRoles(current.us.picks, roleShare) };
   const bestOf = replay ? (Math.max(...history.map((g) => (g.winner === state.us ? 1 : 0)).reduce((a, w) => [a[0] + w, a[1] + 1 - w], [0, 0])) * 2 - 1) : state.bestOf;
@@ -206,7 +207,7 @@ function pools(s) {
     h('div.head', null, h('h2', null, 'Champion pools'),
       h('div.tabs.small', { role: 'tablist', 'aria-label': 'Whose pools' }, [['them', state.them], ['us', state.us]].map(([v, label]) =>
         h('button', { role: 'tab', 'aria-selected': state.view === v ? 'true' : 'false', onclick: () => { state.view = v; render(); } }, label))),
-      h('span.note', null, 'Share of recent games on each champion. Struck out: already picked in this series, so gone for both teams.')),
+      h('span.note', null, 'G1 to G5 show the share of each player’s recent pool left at the start of that game. A crossed-out pick is gone for both teams.')),
     roster.map((player, role) => {
       const f = forecast[role];
       const pick = locked[role];
@@ -223,9 +224,47 @@ function pools(s) {
 }
 
 // ---------- bans ----------
-function bans(s) {
+function rankBans(s) {
+  s.bansDone = (s.replay ? state.step : nextSlot(s.current)?.index ?? SEQUENCE.length) >= 16;
+  if (s.bansDone) return [];
   const openThem = s.them.filter((_, r) => !s.locked.them[r]);
-  const board = openThem.length ? banBoard(s.m, s.them, s.us, { date: s.date, league: s.league, n: s.n, excluded: s.excluded }, { limit: 40, lockedThem: s.locked.them, lockedUs: s.locked.us, comfort: s.replay ? COMFORT.replay : COMFORT.plan }).slice(0, 8) : [];
+  return openThem.length ? banBoard(s.m, s.them, s.us, { date: s.date, league: s.league, n: s.n, excluded: s.excluded }, { limit: 40, lockedThem: s.locked.them, lockedUs: s.locked.us, comfort: s.replay ? COMFORT.replay : COMFORT.plan }).slice(0, 8) : [];
+}
+
+function decision(s) {
+  const head = h('div.matchup', null,
+    h('p.kicker', null, `Fearless  /  Game ${s.n}  /  ${s.used.size} champions gone`),
+    h('h2', null, shortName(state.us), h('span.vs',null,' vs '), shortName(state.them)),
+    h('p.note', null, s.replay ? `${s.record.event} · ${day(s.date)}` : `Planning a best of ${s.bestOf} · ${day(s.date)} rosters`));
+  const ctx = { date:s.date, league:s.league, n:s.n, excluded:s.excluded };
+  const panel = (...children) => h('section.decision',{id:'decision','aria-label':'Draft decision'},head,...children);
+  if (s.replay && state.step === SEQUENCE.length) {
+    const opening = lineupForecast(s.m,s.them,{ ...ctx, excluded:new Set(s.used.keys()) });
+    const {hits,rows} = grade(opening, s.locked.them);
+    return panel(h('div.call',null,h('h2',null,`${hits} of 5 ${shortName(state.them)} picks made the opening top five`),
+      h('p.ranks',null,rows.map(r => h(`span${r.hit ? '' : '.miss'}`, null, r.champion,' ',h('b',null,r.rank ? `#${r.rank}` : 'unseen'))))),
+      h('button.accent',{id:'rewind',onclick:()=>{state.step=0;render({keepFocus:'reveal'});}},'Replay draft'));
+  }
+  const target = s.boardRows.find(b => b.champion === state.compare) ?? s.boardRows[0];
+  const reveal = s.replay ? h('button.accent',{id:'reveal', onclick:()=>{state.step=SEQUENCE.length;render({keepFocus:'rewind'});}},'Reveal picks') : null;
+  if (!target) return panel(h('div.call',null,h('h2',null,s.bansDone ? 'Ban phase complete' : 'No ranked bans yet'),h('p',null,statusLine(s))), reveal);
+  const {champion,player,role,record} = target;
+  const dist = s.m.distribution(player,role,ctx);
+  const alt = alternative(dist,champion);
+  const choice = h('select', {id:'compare', 'aria-label':'Compare a ban', onchange:e=>{state.compare=e.target.value;render({keepFocus:'compare'});}},
+    s.boardRows.map(b=>h('option',{value:b.champion,selected:b.champion===champion},b.champion)));
+  const sample = record.games ? `${record.wins}W ${record.games-record.wins}L in the past year` : 'No games in the past year';
+  return panel(h('div.call',null,
+    h('div.whatif',null,h('label',{for:'compare'},'What if we ban'),choice,h('span',null,'?')),
+    h('p.response',{'aria-live':'polite'},shortName(player), ' · ', ROLES[role], ' · ',
+      h('b',null,champion,' ',pct(dist.find(d=>d.champion===champion)?.p ?? 0)), ' now. ',
+      alt ? ['After a ban: ',h('b',null,alt.champion,' ',pct(alt.p)),'.'] : 'No alternative on record.'),
+    h('p.trade',null,h('button.link',{onclick:()=>showEvidence(s,player,role,champion)},sample),` · ${shortName(state.us)} also gives up a ${pct(target.ourChance)} pick chance.`)),
+    h('div.actions',null,reveal,h('button.method-link',{onclick:showMethod},'Opening accuracy')));
+}
+
+function bans(s) {
+  const board = s.boardRows;
   const shifts = draftShifts(games, state.them, { since: `${Number(s.date.slice(0, 4)) - (s.date.slice(5, 7) < '03' ? 1 : 0)}-01-01`, until: s.replay ? s.history[0].date : '9999' });
   return h('section.bans', { 'aria-label': 'Bans' },
     h('div.head', null, h('h2', null, 'What a ban takes away')),
@@ -233,8 +272,8 @@ function bans(s) {
       h('thead', null, h('tr', null, h('th', null, 'Ban'), h('th', null, 'For'), h('th.num', { title: 'Chance they pick it this game' }, 'Chance'), h('th.num', { title: 'Record on this champion, last 12 months' }, 'Record'), h('th.num', { title: 'Expected win-rate points lost from comfort, minus what the ban costs us' }, 'Points'))),
       h('tbody', null, board.map((b) => h('tr', { onclick: () => showEvidence(s, b.player, b.role, b.champion) },
         h('td', null, h('button.link', null, b.champion)), h('td', null, shortName(b.player)), h('td.num', null, pct(b.chance)),
-        h('td.num', null, `${b.record.wins}-${b.record.games - b.record.wins}`), h('td.num', null, b.cost.toFixed(2)))))) : h('p.note', null, 'Their draft is locked in.'),
-    h('p.note', null, 'Points is win rate from comfort only: what they lose minus what we lose. It is small on purpose. Patch strength and matchups are your call.'),
+        h('td.num', null, `${b.record.wins}-${b.record.games - b.record.wins}`), h('td.num', null, b.cost.toFixed(2)))))) : h('p.note', null, s.bansDone ? 'All ban slots have passed.' : 'No opponent choices to rank.'),
+    h('p.note', null, 'Chance covers the whole team. Points estimate the comfort lost by both sides, net of our own cost. Matchups and patch strength are outside that estimate.'),
     h('div.head', null, h('h2', null, `How ${state.them} drafts deeper in`)),
     h('div.shifts', null, shifts.map((b) => h('div', null,
       h('h3', null, b.label), h('p.note', null, b.games ? `${b.wins}-${b.games - b.wins}, ${b.unique} different champions` : 'no games'),
@@ -300,7 +339,7 @@ function setup() {
   if (state.mode === 'replay') {
     const list = seriesOf(state.us);
     box.replaceChildren(select('Our team', state.us, teamOptions, (v) => { state.us = v; const s = seriesOf(v)[0]; pickSeries(s); render(); }),
-      select('Series', state.seriesId, list.map((s) => [s.id, `${day(s.date)}  ${s.us}-${s.opp} ${s.them}, ${s.event}`]), (v) => { pickSeries(list.find((s) => s.id === v)); render(); }));
+      select('Series', state.seriesId, list.map((s) => [s.id, `${day(s.date)}  vs ${shortName(s.them)}, ${s.event}`]), (v) => { pickSeries(list.find((s) => s.id === v)); render(); }));
   } else {
     box.replaceChildren(select('Our team', state.us, teamOptions, (v) => { state.us = v; resetPlan(); render(); }),
       select('Opponent', state.them, teamOptions, (v) => { state.them = v; resetPlan(); render(); }),
@@ -308,14 +347,15 @@ function setup() {
       h('button.plain', { onclick: () => { resetPlan(); render(); } }, 'Start over'));
   }
 }
-function pickSeries(s) { if (!s) return; state.seriesId = s.id; state.them = s.them; state.game = Math.min(state.game, s.us + s.opp - 1); state.step = 0; }
-function resetPlan() { state.plan = [emptyGame(true)]; state.game = 0; }
+function pickSeries(s) { if (!s) return; state.compare = null; state.seriesId = s.id; state.them = s.them; state.game = Math.min(state.game, s.us + s.opp - 1); state.step = 0; }
+function resetPlan() { state.compare = null; state.plan = [emptyGame(true)]; state.game = 0; }
 
 function render({ keepFocus } = {}) {
   for (const b of document.querySelectorAll('.bar .tabs button')) b.setAttribute('aria-selected', b.dataset.mode === state.mode ? 'true' : 'false');
   setup();
   const s = situation();
-  $('app').replaceChildren(seriesLog(s), pools(s), bans(s));
+  s.boardRows = rankBans(s);
+  $('app').replaceChildren(decision(s), seriesLog(s), pools(s), bans(s));
   if (keepFocus) ($(keepFocus)?.disabled ? $('step-back') : $(keepFocus))?.focus();
   $('status').textContent = statusLine(s);
   const q = state.mode === 'replay' ? { us: state.us, series: state.seriesId, game: s.n, step: state.step } : { plan: 1, us: state.us, them: state.them };
