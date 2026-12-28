@@ -1,0 +1,187 @@
+Junie 26.12.2 (4327.12) (pid=82885): log file: ~/.junie/logs/log-2026-12-27_220006-pid-82885.log
+Authenticated successfully
+● Found "test/*.test.js" 
+test/board.test.js
+test/brief.test.js
+test/decision.test.js
+test/opening.test.js
+test/paired-bans.test.js
+...
+6 files more
+● Found "web/engine/*.js" 
+web/engine/board.js
+web/engine/brief.js
+web/engine/dataset.js
+web/engine/decision.js
+web/engine/opening.js
+...
+5 files more
+● Found "packPlan|restorePlan|confirmReset|Start over|status|plan mode" in web
+web/app.js [112—116]
+web/app.js [127—131]
+web/app.js [161—165]
+web/app.js [196—200]
+web/app.js [214—221]
+...
+14 files more
+● Opened file
+package.json
+The package configuration was opened to check the available scripts and Node.js requirement.
+● Opened file
+.junie/guidelines.md
+Reviewed the project guidelines, which specify plain ES modules, no added packages, and tests run with `node --test`.
+! Running: node --test
+● Opened file
+web/engine/dataset.js
+The dataset module was opened to inspect its interface before integration; no changes were made.
+● Opened file
+web/engine/tab-plan.js
+The tab-plan module was opened to inspect its plan packing and saving interface; the file contents are not summarized.
+● Opened file
+web/app.js [430 - 550]
+The app interface was opened for inspection; no changes or test results were reported.
+● Opened file
+web/app.js [1 - 111]
+The app interface was opened for inspection; no changes or test results were reported.
+● Opened file
+test/tab-plan.test.js
+The tab-plan test file was opened for inspection; no tests were run.
+● node --test
+| ✔ the 20-step sequence gives each team five bans and five picks (0.4645ms)
+| ...
+| ℹ todo 0
+| ℹ duration_ms 168.753
+All 56 tests passed with no failures.
+● Found "entry|heading|mode|catalog\s*=|champions|clear-plan|status" in web/app.js
+web/app.js [2—6]
+web/app.js [4—8]
+web/app.js [9—13]
+web/app.js [30—34]
+web/app.js [40—44]
+...
+67 files more
+● Found "*.css" in web
+web/style.css
+● Opened file
+web/index.html
+The HTML file was opened, but its contents are not summarized.
+● Opened file
+web/app.js [514 - 634]
+The requested section of the application file was opened; no changes were made.
+● Opened file
+web/app.js [539 - 634]
+The application file was opened for inspection; no changes or test results were reported.
+● Opened file
+web/app.js [140 - 260]
+The application file was opened for inspection.
+● Found "new Set\(games\.flatMap|new Set\(.*comp|champions" in web
+web/app.js [4—8]
+web/app.js [111—115]
+web/app.js [165—169]
+web/app.js [304—308]
+web/app.js [354—358]
+...
+21 files more
+● Opened file
+web/app.js [290 - 410]
+The app file was opened for inspection; no changes or outcomes were reported.
+● Opened file
+web/style.css [1 - 111]
+The stylesheet was opened for review; no changes were made.
+● Opened file
+web/app.js [110 - 230]
+The app file was opened for inspection; no changes were made.
+● Edited files
+Created web/engine/plan-file.js
+Created test/plan-file.test.js
+Added plan-file import/export handling with normalized team-based filenames and distinct errors for invalid files, unknown teams, and draft-rule violations. Added tests covering plan round-tripping, filename normalization, and all three error categories.
+! Running: node --test test/plan-file.test.js
+● node --test test/plan-file.test.js
+| ✔ plan file round trips a plan in game 3 without changing its packed text (1.063375ms)
+| ...
+| ℹ todo 0
+| ℹ duration_ms 77.619375
+All three plan-file tests passed, with no failures or skipped tests.
+● Edited files
+Updated web/app.js
+The UI patch was successfully applied, adding plan-file imports and state variables for champions and plan-file errors.
+● Edited files
+Updated web/app.js
+The planning controls now include buttons to save and open plan files, with a hidden JSON file input and an error-message area.
+● Edited files
+Updated web/app.js
+Added plan-file download and import handling, including validation, error reporting, and confirmation before replacing an existing plan. Importing applies the loaded plan and restores focus.
+● Edited files
+Updated web/app.js
+The app now labels the board heading for focus, prioritizes plan file errors in the status display, and initializes champions before loading recovery data.
+● Opened file
+web/app.js [625 - 693]
+The app file was opened for review; no changes or validation results were reported.
+● Opened file
+web/app.js [444 - 564]
+The app’s control flow was reviewed after updates to saving, file loading, plan replacement confirmation, tab restoration, focus targeting, and champion catalog setup.
+● Opened file
+web/app.js [548 - 668]
+The application code was opened for review; no changes or validation results were reported.
+● Opened file
+web/app.js [476 - 596]
+The application code was opened for review; no changes or validation results were reported.
+● Opened file
+web/engine/plan-file.js
+The plan-file module was reviewed; it generates plan filenames and validates imported plans, returning an error for invalid files or datasets.
+● Opened file
+test/plan-file.test.js
+The plan-file test file was opened for review; full validation has not yet been run.
+● Edited files
+Updated web/app.js
+The file was updated to clear stale file-error text when resetting the plan or switching modes, and to ensure download cleanup runs even if the click fails.
+! Running: git status --short
+! Running: git diff --check
+! Running: node --check web/app.js
+● node --check web/app.js
+The JavaScript syntax check completed successfully with no errors.
+● git diff --check
+The whitespace check completed successfully with no issues reported.
+● git status --short
+| M web/app.js
+| ...
+| ?? test/plan-file.test.js
+| ?? web/engine/plan-file.js
+The working tree contains modifications to the app and new plan-file implementation, tests, and review documents.
+! Running: node --check web/engine/plan-file.js
+! Running: git diff -- web/app.js
+● node --check web/engine/plan-file.js
+The JavaScript syntax check completed successfully with no errors.
+● git diff -- web/app.js
+| diff --git a/web/app.js b/web/app.js
+| ...
+| const saved = savedModes.get(b.dataset.mode);
+| if (saved) {
+The app now imports plan-file handling and clears any plan-file error when switching modes.
+! Running: node --test
+● node --test
+| ✔ the 20-step sequence gives each team five bans and five picks (0.485291ms)
+| ...
+| ℹ todo 0
+| ℹ duration_ms 244.12825
+The full test suite completed successfully: all 59 tests passed, with no failures.
+● TASK RESULT
+Portable plan files now export and import across machines, with safe validation and plan-mode controls.
+### Changes
+- Added pure `planFile`/`openPlanFile` helpers with normalized filenames and actionable errors, using `restorePlan` for draft validation.
+- Added plan-mode Save/Open buttons, download URL cleanup, replacement confirmation, inline/live errors, tab persistence, and focus restoration.
+- Added tests for game 3 round-trip, special-character team names, and all three error categories.
+### Verification
+- `node --check` passed for `web/app.js` and `web/engine/plan-file.js`; `git diff --check` passed.
+- `node --test`: 59 passed, 0 failed.
+### Notes
+- Browser interactions were not manually exercised.
+# FILES
+Created web/engine/plan-file.js
+Created test/plan-file.test.js
+Updated web/app.js
+
+
+real	2m54.307s
+user	0m17.232s
+sys	0m4.829s

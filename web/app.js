@@ -1,5 +1,6 @@
 import { unpack, shortName, ROLES, dayNumber } from './engine/dataset.js';
 import { started, loadTab, saveTab } from './engine/tab-plan.js';
+import { openPlanFile, planFile } from './engine/plan-file.js';
 import { seriesIndex } from './engine/series.js';
 import { PoolModel } from './engine/pool-model.js';
 import { WEIGHTS } from './engine/opening.js';
@@ -33,12 +34,14 @@ const day = (d) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('e
 const REPLAY_FROM = '2026-01-01';
 const DEFAULT_SERIES = { us: 'Cloud9', them: 'Karmine Corp', date: '2026-10-15' };
 let games = [];
+let champions = new Set();
 let backtest = null;
 let reportLoading = false;
 let showBanStudy;
 let catalog;
 let tabSaved = true;
 let restorePending = false;
+let planFileError = '';
 const savedModes = new Map();
 const state = { mode: 'replay', us: 'Cloud9', them: 'Karmine Corp', seriesId: null, game: 0, step: 0, view: 'them', bestOf: 5, plan: [], entry: null };
 let model = null;
@@ -304,7 +307,7 @@ function tryBan(s, champion) {
 function decision(s) {
   const head = h('div.matchup', null,
     h('p.kicker', null, `${s.drill ? 'Rehearsal' : 'Fearless'}  /  Game ${s.n}  /  ${s.used.size} champions gone`),
-    h('h2', {'aria-label':shortName(state.us)+' versus '+shortName(state.them)}, shortName(state.us), h('span.vs',null,' vs '), shortName(state.them)),
+    h('h2', {id:'board-heading',tabindex:-1,'aria-label':shortName(state.us)+' versus '+shortName(state.them)}, shortName(state.us), h('span.vs',null,' vs '), shortName(state.them)),
     h('p.note', null, s.replay ? `${s.record.event} · ${day(s.date)}` : `Planning a best of ${s.bestOf} · ${day(s.date)} rosters`));
   const ctx = { date:s.date, league:s.league, n:s.n, excluded:s.excluded };
   const panel = (...children) => h('section.decision',{id:'decision','aria-label':'Draft decision'},head,...children);
@@ -468,7 +471,12 @@ function setup() {
     box.replaceChildren(select('Our team', state.us, teamOptions, (v) => { if (state.them === v) state.them=state.us; state.us = v; resetPlan(); render(); }),
       select('Opponent', state.them, teamOptions.filter(([t])=>t!==state.us), (v) => { state.them = v; resetPlan(); render(); }),
       select('Best of', String(state.bestOf), [['3', '3'], ['5', '5']], (v) => { state.bestOf = Number(v); render(); }),
-      h('button.plain', {id:'reset-plan',onclick:confirmReset}, 'Start over'));
+      h('div.buttons', null,
+        h('button.plain', {id:'reset-plan',onclick:confirmReset}, 'Start over'),
+        h('button.plain', {id:'save-plan-file',onclick:savePlanFile}, 'Save file'),
+        h('button.plain', {id:'open-plan-file',onclick:()=> $('plan-file-input').click()}, 'Open file')),
+      h('input', {id:'plan-file-input',type:'file',accept:'application/json,.json',hidden:true,onchange:readPlanFile}),
+      h('p.note', {id:'plan-file-error','aria-live':'polite'}, planFileError));
     if (state.plan.length>1 || nextSlot(state.plan[0])?.index !== 0) {
       for (const control of box.querySelectorAll('select')) control.disabled=true;
       box.append(h('span.note',null,'Start over to change teams or format.'));
@@ -476,7 +484,58 @@ function setup() {
   }
 }
 function pickSeries(s) { if (!s) return; state.compare = null; state.seriesId = s.id; state.them = s.them; state.game = Math.min(state.game, catalog.records.get(s.id).length - 1); state.step = 0; }
-function resetPlan() { state.compare = null; state.pair = null; state.plan = [emptyGame(true)]; state.game = 0; }
+function resetPlan() { planFileError=''; state.compare = null; state.pair = null; state.plan = [emptyGame(true)]; state.game = 0; }
+
+function savePlanFile() {
+  const {name,text} = planFile(state);
+  const url = URL.createObjectURL(new Blob([text],{type:'application/json'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  try { link.click(); } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+}
+
+function setPlanFileError(error) {
+  planFileError=error;
+  $('plan-file-error').textContent=error;
+  $('status').textContent=error || statusLine(situation());
+}
+
+function applyPlanFile(loaded) {
+  Object.assign(state,{drill:null},loaded);
+  setPlanFileError('');
+  restorePending=true;
+  render({keepFocus:nextSlot(state.plan[state.game]) ? 'entry' : 'board-heading'});
+}
+
+function confirmPlanFile(loaded) {
+  const d=$('clear-plan');
+  d.replaceChildren(h('h2',{id:'clear-title'},'Replace this plan?'),
+    h('p',null,'This replaces all '+state.plan.length+' '+(state.plan.length===1?'game':'games')+' in this tab for '+shortName(state.us)+' vs '+shortName(state.them)+'.'),
+    h('div.buttons',null,h('button',{id:'keep-plan',onclick:()=>d.close()},'Keep plan'),
+      h('button',{id:'clear-confirm',onclick:()=>{d.close();applyPlanFile(loaded);}},'Open file')));
+  d.showModal(); $('keep-plan').focus();
+}
+
+async function readPlanFile(event) {
+  const input=event.target;
+  const file=input.files?.[0];
+  input.value='';
+  if (!file) return;
+  try {
+    const result=openPlanFile(await file.text(),catalog.plan,champions);
+    if (result.error) return setPlanFileError(result.error);
+    setPlanFileError('');
+    if (!started(state) && !state.pair) return applyPlanFile(result.state);
+    confirmPlanFile(result.state);
+  } catch {
+    setPlanFileError('The plan file could not be read; choose another file.');
+  }
+}
 
 function confirmReset() {
   const reset=()=>{resetPlan(); render({keepFocus:'entry'});};
@@ -539,7 +598,7 @@ function render({ keepFocus } = {}) {
   for (const el of $('app').querySelectorAll('section')) { el.id = el.className; el.tabIndex = -1; }
   for (const tab of document.querySelectorAll('[role=tab]')) tab.tabIndex = tab.getAttribute('aria-selected')==='true' ? 0 : -1;
   if (keepFocus) ($(keepFocus)?.disabled ? $('step-back') : $(keepFocus))?.focus();
-  $('status').textContent = statusLine(s);
+  $('status').textContent = planFileError || statusLine(s);
   const q = state.mode === 'replay' ? { us: state.us, series: state.seriesId, game: s.n, step: state.step } : { plan: 1, us: state.us, them: state.them, bo: state.bestOf };
   // Some browsers disallow history changes for a local file. The board still works there.
   try { history.replaceState(null, '', '#'+new URLSearchParams(q)); }
@@ -587,7 +646,8 @@ async function start() {
     state.them = keep !== state.us && teams.includes(keep) ? keep : teams.find(t=>t!==state.us);
     state.bestOf = q.get('bo') === '3' ? 3 : 5; resetPlan();
   } else state.step = bounded(q.get('step'),0,0,SEQUENCE.length);
-  const recovery = loadTab(catalog.plan,new Set(games.flatMap(g=>[...g.first.comp,...g.second.comp])));
+  champions = new Set(games.flatMap(g=>[...g.first.comp,...g.second.comp]));
+  const recovery = loadTab(catalog.plan,champions);
   if (recovery) {
     if (state.mode==='plan' && recovery.us===state.us && recovery.them===state.them && recovery.bestOf===state.bestOf) {
       Object.assign(state,recovery); restorePending=true;
@@ -595,6 +655,7 @@ async function start() {
   }
   for (const b of document.querySelectorAll('.bar .tabs button')) b.addEventListener('click', () => {
     if (b.dataset.mode === state.mode) return;
+    planFileError='';
     savedModes.set(state.mode, { ...state });
     const saved = savedModes.get(b.dataset.mode);
     if (saved) {

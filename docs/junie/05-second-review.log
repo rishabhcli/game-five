@@ -1,0 +1,198 @@
+Junie 26.12.2 (4327.12) (pid=79828): log file: ~/.junie/logs/log-2026-12-27_215637-pid-79828.log
+Authenticated successfully
+● Found "compare|ban.study|banStudy|rehears|replay|tabPlan|series|undo|restore|planner" in web/app.js
+web/app.js [1—5]
+web/app.js [4—8]
+web/app.js [6—10]
+web/app.js [8—12]
+web/app.js [9—13]
+...
+95 files more
+● Opened file
+web/engine/tab-plan.js
+The tab-plan module was opened; no changes or other outcomes were reported.
+● Opened file
+web/compare.js
+The comparison interface file was opened for review.
+● Opened file
+scripts/paired-bans.mjs
+The paired-bans script was opened for inspection.
+● Opened file
+web/engine/series.js
+The series-processing file was opened for inspection.
+● Opened file
+web/engine/planner.js
+The planner file was opened, but its contents should not be summarized.
+● Opened file
+web/ban-study.js
+The file was opened, but its contents are not summarized.
+● Opened file
+web/engine/decision.js
+The decision logic file was opened, but its contents are not summarized.
+! Running: git status --short && git diff --stat && git log -5 --oneline
+● Found "showComparison|banStudy|previousBans|restorePlan|seriesForecast|rehears|undo|replay|inspect\(" in web/app.js
+web/app.js [4—8]
+web/app.js [5—9]
+web/app.js [6—10]
+web/app.js [8—12]
+web/app.js [9—13]
+...
+67 files more
+● Opened file
+web/app.js [1 - 111]
+The application file was opened for inspection.
+● Opened file
+web/app.js [510 - 630]
+The application code was opened for inspection.
+● Opened file
+web/app.js [420 - 540]
+The app script was opened for inspection; no changes were made.
+● Opened file
+web/app.js [230 - 350]
+The app file was opened for inspection; no changes were made.
+● git status --short && git diff --stat && git log -5 --oneline
+| ?? docs/junie/05-second-review.prompt.md
+| ...
+| d561830 Ship an offline export, align evidence with the past year and keep the planner fast on slow connections
+| 44df73b Rehearse any visible replay prefix without overwriting a match or saved plan
+One untracked documentation file is present, and the recent commit history is displayed.
+! Running: git show --stat --oneline HEAD && git diff HEAD~5..HEAD -- web/compare.js web/ban-study.js web/engine/decision.js web/engine/planner.js web/engine/tab-plan.js web/engine/series.js scripts/paired-bans.mjs web/app.js
+● Found "paired\(|observe\(|completeSeries|seriesIndex|previousBans|restorePlan|seriesForecast" in scripts
+scripts/backtest.mjs [5—13]
+scripts/ban-check.mjs [6—15]
+scripts/ban-check.mjs [19—23]
+scripts/ban-check.mjs [26—30]
+scripts/fit.mjs [2—6]
+...
+10 files more
+● Found "paired|ban-study|showComparison|validateStudy|restorePlan|rehears|drill|seriesForecast|completeSeries|undoEntry|previousBans" in test
+test/board.test.js [77—81]
+test/board.test.js [92—99]
+test/opening.test.js [5—9]
+test/opening.test.js [14—19]
+test/opening.test.js [25—29]
+...
+17 files more
+● Opened file
+web/app.js [97 - 217]
+The application file was opened for inspection.
+● Opened file
+web/app.js [332 - 452]
+The application file was opened at the requested location.
+● Opened file
+web/app.js [170 - 290]
+The application file was opened for inspection.
+● Opened file
+web/app.js [360 - 480]
+The application file was opened for inspection.
+● Opened file
+web/engine/board.js
+The board engine file was opened, but its contents are not summarized.
+● git show --stat --oneline HEAD && git diff HEAD~5..HEAD -- web/compare.js web/ban-study.js web/engine/decision.js web/engine/planner.js web/engine/tab-plan.js web/engine/series.js scripts/paired-bans.mjs web/app.js
+| 3cf7616 Verify every opening against earlier matches and align visible and spoken controls
+| ...
+| }
+| export function banBoard(...args) {
+Commit `3cf7616` adds replay rehearsal, expanded ban analysis and comparison, richer match-history evidence, accessibility improvements, and file-mode/local embedded-data support; the command completed successfully with no reported errors.
+● Found "aria-labelledby|aria-describedby" in web
+web/app.js [193—197]
+web/index.html [27—35]
+● Found "<dialog|ban-compare|ban-test|#compare|#ban-test|focus-visible" in web
+web/index.html [27—35]
+web/style.css [23—27]
+web/style.css [171—175]
+web/style.css [196—200]
+web/style.css [238—242]
+...
+3 files more
+● Opened file
+web/index.html
+The HTML page was opened for inspection.
+● Opened file
+scripts/ban-check.mjs
+The ban-check script was opened; no changes or execution were reported.
+● Opened file
+test/paired-bans.test.js
+The paired-bans test file was opened.
+● Opened file
+test/tab-plan.test.js
+The tab-plan test file was opened; no changes or test results were reported.
+● Opened file
+scripts/walk.mjs
+The walk function processes games before the cutoff in date groups, predicting each game before ingesting that day’s games and tracking competitors by series.
+! Running: node --test test/paired-bans.test.js test/tab-plan.test.js test/planner.test.js test/board.test.js
+● Opened file
+web/engine/pool-model.js
+The pool model file was opened for review; the displayed contents were truncated.
+● Opened file
+web/engine/dataset.js
+The dataset module was opened for review; no validation or code changes were reported.
+● Opened file
+scripts/review-check.mjs
+A read-only regression check script was opened to inspect its validation logic. No checks were run.
+● Opened file
+scripts/paired-bans.mjs
+The paired-ban script was opened for review, following earlier checks that found no clear data leak or player/team chance mix-up.
+● Opened file
+web/style.css [235 - 307]
+The stylesheet was opened for review.
+● node --test test/paired-bans.test.js test/tab-plan.test.js test/planner.test.js test/board.test.js
+| ✔ the 20-step sequence gives each team five bans and five picks (0.359709ms)
+| ...
+| ℹ todo 0
+| ℹ duration_ms 143.554667
+The targeted test suites completed successfully: all 30 tests passed, with no failures.
+● Opened file
+web/engine/tab-plan.js
+The active-plan module was opened for review; no changes or validation results were reported.
+! Running: node scripts/review-check.mjs
+! Running: git log --oneline -- web/engine/series.js scripts/walk.mjs scripts/ban-check.mjs scripts/paired-bans.mjs web/engine/tab-plan.js web/compare.js web/ban-study.js
+● Opened file
+test/planner.test.js [120 - 217]
+The planner test file was opened for review.
+● Opened file
+test/opening.test.js
+The opening test file was opened for review; no tests were run.
+● git log --oneline -- web/engine/series.js scripts/walk.mjs scripts/ban-check.mjs scripts/paired-bans.mjs web/engine/tab-plan.js web/compare.js web/ban-study.js
+| 379e9d5 Keep player and team pick chances distinct and use the same match window as the record
+| ...
+| 1095e90 Score real pre-ban forecasts on held-out series and fit opening-specific weights
+| a16f73f Ban check, live game on top, Junie's first test suite
+The commit history shows updates to ban analysis, paired ban comparisons, forecast scoring, and series plan management.
+● node scripts/review-check.mjs
+| {
+| ...
+| }
+| Legal menus, both costs, linked evidence and paired results match.
+The review check completed successfully, confirming the legal menus, costs, linked evidence, and paired results match.
+! Running: node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; import { PoolModel } from "./web/engine/pool-model.js"; import { WEIGHTS } from "./web/engine/opening.js"; import { banBoard } from "./web/engine/planner.js"; import { mostContested } from "./web/engine/decision.js"; import { walk } from "./scripts/walk.mjs"; import { completeSeries } from "./web/engine/series.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))), eligible=completeSeries(games), model=new PoolModel(WEIGHTS), seen=[]; let hits=0, later=0, example; walk(games,model,"2027-01-01",(g,gone)=>{ if(g.date<"2026-01-01"||!eligible.has(g.series)||g.n<2)return; const prior=games.filter(x=>x.series===g.series&&x.n<g.n).flatMap(x=>[...x.first.comp,...x.second.comp]); const ctx={date:g.date,league:g.league,patch:g.patch,n:g.n,excluded:gone}; const [b]=banBoard(model,g.first.players,g.second.players,ctx,{limit:1}); const c=mostContested(model,gone); const bad=[b?.champion,c].filter(x=>x&&prior.includes(x)); if(bad.length){hits+=bad.length;example??={series:g.series,game:g.n,date:g.date,prior:prior.slice(0,5),board:b?.champion,contested:c,bad};} if(gone.size===0)later++; }); console.log(JSON.stringify({laterGameViewsWithEmptyUsedSet:later,illegalRepeatedCalls:hits,example},null,2));'
+● node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; import { PoolModel } from "./web/engine/pool-model.js"; import { WEIGHTS } from "./web/engine/opening.js"; import { banBoard } from "./web/engine/planner.js"; import { mostContested } from "./web/engine/decision.js"; import { walk } from "./scripts/walk.mjs"; import { completeSeries } from "./web/engine/series.js"; const games=unpack(JSON.parse(await readFile("web/data/games.json","utf8"))), eligible=completeSeries(games), model=new PoolModel(WEIGHTS), seen=[]; let hits=0, later=0, example; walk(games,model,"2027-01-01",(g,gone)=>{ if(g.date<"2026-01-01"||!eligible.has(g.series)||g.n<2)return; const prior=games.filter(x=>x.series===g.series&&x.n<g.n).flatMap(x=>[...x.first.comp,...x.second.comp]); const ctx={date:g.date,league:g.league,patch:g.patch,n:g.n,excluded:gone}; const [b]=banBoard(model,g.first.players,g.second.players,ctx,{limit:1}); const c=mostContested(model,gone); const bad=[b?.champion,c].filter(x=>x&&prior.includes(x)); if(bad.length){hits+=bad.length;example??={series:g.series,game:g.n,date:g.date,prior:prior.slice(0,5),board:b?.champion,contested:c,bad};} if(gone.size===0)later++; }); console.log(JSON.stringify({laterGameViewsWithEmptyUsedSet:later,illegalRepeatedCalls:hits,example},null,2));'
+| {
+| ...
+| "illegalRepeatedCalls": 0
+| }
+The check found no later-game views with an empty used set and no illegal repeated calls.
+! Running: node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const {dict,games:rows}=JSON.parse(await readFile("web/data/games.json","utf8")); const s=i=>dict[i]; const games=unpack({dict,games:rows}), by=new Map(); for(const g of games){const a=by.get(g.series)??[];a.push(g);by.set(g.series,a)} const multi=[...by].filter(([,xs])=>xs.length>1&&xs.some((g,i)=>i>0&&g.date===xs[i-1].date)); console.log(JSON.stringify({series:by.size,seriesWithSameDateAdjacentGames:multi.length,examples:multi.slice(0,5).map(([id,xs])=>({id,games:xs.map(g=>[g.n,g.date])}))},null,2));'
+● node --input-type=module -e 'import { readFile } from "node:fs/promises"; import { unpack } from "./web/engine/dataset.js"; const {dict,games:rows}=JSON.parse(await readFile("web/data/games.json","utf8")); const s=i=>dict[i]; const games=unpack({dict,games:rows}), by=new Map(); for(const g of games){const a=by.get(g.series)??[];a.push(g);by.set(g.series,a)} const multi=[...by].filter(([,xs])=>xs.length>1&&xs.some((g,i)=>i>0&&g.date===xs[i-1].date)); console.log(JSON.stringify({series:by.size,seriesWithSameDateAdjacentGames:multi.length,examples:multi.slice(0,5).map(([id,xs])=>({id,games:xs.map(g=>[g.n,g.date])}))},null,2));'
+| {
+| ...
+| "examples": []
+| }
+The dataset contains 2,317 series, with no adjacent games in a series sharing the same date.
+● TASK RESULT
+Reviewed the requested modules and their app call sites. No confirmed issues were found in the four review categories, and no files were changed.
+### Changes
+- No files changed, as requested.
+### Verification
+- Targeted Node tests passed: 30 tests, 0 failures.
+- `node scripts/review-check.mjs` passed; replay menus, costs, evidence, and paired-ban results reconciled.
+### Notes
+- 1. Data leakage — clean; no replay, rehearsal, or paired-ban prediction was found to ingest the predicted game or a later game.
+- 2. Coach-facing numbers — clean; inspected player and team chances, costs, records, and paired-study rates matched their calculations and labels.
+- 3. State handling — clean; rehearsal undo floors, saved-plan validation, used-ban filtering, and early series completion showed no confirmed defect.
+- 4. Dialog accessibility — clean; both dialogs have accessible names, labeled controls, keyboard-operable actions, and live result updates.
+
+
+real	3m9.886s
+user	0m16.371s
+sys	0m2.998s

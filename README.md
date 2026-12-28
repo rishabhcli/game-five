@@ -12,6 +12,8 @@ Rehearse from here. In the opening example, advance one step. Karmine Corp bans 
 
 Plan a series. Choose from 59 teams with at least ten games since June 2026, type bans and picks as they happen, and mark who won. Champions used earlier in the series are refused, with the game that used them. The pools, forecasts and ban list update after every entry. Refreshing the same tab restores the plan, including passed bans and completed games. The URL contains only the matchup and format. Start over clears the draft after confirmation. If tab storage is blocked, the planner still works and warns that a refresh would erase it.
 
+Hand a plan over. Save file downloads the plan. Open file loads it on another laptop, checks every ban and pick against the draft rules, and asks before it replaces a plan in progress.
+
 Try an earlier ban. Cloud9 banned Seraphine in each of the first four games. Select her under "Our earlier bans" or open Busio's forecast and choose "Test banning Seraphine." His pick chance is 22%. Each team rounds to 23% across open roles. This ban costs Cloud9 0.17 comfort points and Karmine Corp 0.16, leaving a net of -0.01. The eighth suggestion, Zeri, scores 0.05. These are model estimates. The tool cannot tell whether repeating the ban would have won the game.
 
 Compare bans. The first option follows the selected champion unless a saved pair is open. The second is usually the most contested champion still open. Change either to compare other champions. For example, an Ambessa ban puts K'Sante first for both top laners, but Karmine Corp has first pick. Add a pair to the brief for this step. Reveal picks shows what happened to the two original calls.
@@ -64,7 +66,7 @@ npm run backtest
 npm run study        # win-rate study and ban check
 ```
 
-The refresh keeps the last complete download if a request fails, a game goes missing or two pages overlap. A custom start date writes to a separate file. Rebuild the packed history and scores together, then check the updated totals before releasing. Run the optional browser checks against a local server with Playwright installed: node scripts/browser-check.mjs. These exercise narrow layouts, all 20 draft actions and interrupted data loads.
+The refresh keeps the last complete download if a request fails, a game goes missing or two pages overlap. A custom start date writes to a separate file. Rebuild the packed history and scores together, then check the updated totals before releasing. Run the optional browser checks against a local server with Playwright installed: node scripts/browser-check.mjs. These exercise narrow layouts, all 20 draft actions and interrupted data loads. node scripts/plan-file-check.mjs saves a plan in one browser and opens it in another.
 
 ## Layout
 
@@ -76,7 +78,7 @@ The refresh keeps the last complete download if a request fails, a game goes mis
 
 ## How it was built
 
-JetBrains Junie wrote the test suites and the scouting brief, and reviewed the whole repository for bugs. [AI_SHOWCASE.md](AI_SHOWCASE.md) covers what it did, what it found and what was changed because of it. Claude Code wrote the initial model, scripts and interface. ChatGPT later revised the opening model, validation and coaching interface.
+JetBrains Junie wrote the first test suites, the scouting brief and the plan files, and reviewed the repository for bugs twice. [AI_SHOWCASE.md](AI_SHOWCASE.md) covers what it did, what it found and what was changed because of it. Claude Code wrote the initial model, scripts and interface. ChatGPT later revised the opening model, validation and coaching interface.
 
 ## Data and legal
 
