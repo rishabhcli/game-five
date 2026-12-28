@@ -4,7 +4,7 @@ const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = process.argv[2] ?? 'http://localhost:4173';
 const host = new URL(origin);
 assert.ok(['127.0.0.1','localhost'].includes(host.hostname) ||
-  (host.protocol === 'https:' && (/^(?:[a-z0-9]+--)?game-five-draft\.netlify\.app$/.test(host.hostname) || host.href.startsWith('https://rawcdn.githack.com/rishabhcli/game-five/'))));
+  (host.protocol === 'https:' && (/^(?:[a-z0-9]+--)?game-five-draft\.netlify\.app$/.test(host.hostname) || /^(?:[a-z0-9-]+\.)?game-five\.pages\.dev$/.test(host.hostname))));
 const browser = await chromium.launch({headless:true});
 try {
   const page = await browser.newPage();

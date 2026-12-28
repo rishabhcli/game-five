@@ -2,6 +2,8 @@
 
 A draft planner for fearless League of Legends series. It shows which champions each opposing player still has left going into games 3, 4 and 5, what they are likely to lock next, and what each ban takes from them.
 
+Try it: https://game-five.pages.dev
+
 In a fearless series a champion picked by either team is gone for both teams until the series ends. By game 5 that is 40 champions. Coaches keep track of it in spreadsheets, and the question that decides late games is hard to answer from one: what does this player have left?
 
 ## What a coach does with it
